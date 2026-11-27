@@ -35,7 +35,8 @@ class AlbumService:
     @staticmethod
     def get_album_list(limit: int, sort_by: str, order_asc: bool,
                        search_query: str, file_type: str = '', last_path: str = '',
-                       anchor_path: str = '', before_path: str = '') -> CursorPaginationResult[AlbumItemResult]:
+                       anchor_path: str = '', before_path: str = '',
+                       person_id: Optional[int] = None) -> CursorPaginationResult[AlbumItemResult]:
         """
         用途说明：按媒体路径游标查询相册媒体列表，并将数据库模型转换为 API 返回数据。
         入参说明：
@@ -47,6 +48,7 @@ class AlbumService:
             last_path (str): 向下游标路径，空字符串表示首批数据。
             anchor_path (str): 定位锚点路径，从该媒体开始包含式取数。
             before_path (str): 向上锚点路径，取该媒体之前最近一批数据。
+            person_id (Optional[int]): 可选人物 ID，仅返回该人物的有效照片。
         返回值说明：CursorPaginationResult[AlbumItemResult] - 不包含页码的相册游标分页结果。
         """
         safe_limit: int = min(500, max(1, limit))
@@ -59,7 +61,7 @@ class AlbumService:
 
         raw_result: CursorPaginationResult[FileIndexDBModel] = DBOperations.search_album_file_list(
             safe_limit, sort_by, order_asc, search_query, target_types,
-            last_path, anchor_path, before_path
+            last_path, anchor_path, before_path, person_id=person_id
         )
 
         items: List[AlbumItemResult] = []
@@ -96,7 +98,8 @@ class AlbumService:
     @staticmethod
     def get_axis(level: str, sort_by: str, order_asc: bool,
                  search_query: str, file_type: str = '',
-                 year: str = '', month: int = 0) -> AlbumAxisResult:
+                 year: str = '', month: int = 0,
+                 person_id: Optional[int] = None) -> AlbumAxisResult:
         """
         用途说明：获取相册年份、月份、日期或文件名首字母轴及每组首条媒体路径。
         入参说明：
@@ -107,6 +110,7 @@ class AlbumService:
             file_type (str): 媒体类型筛选，空串为全部。
             year (str): 月份轴或日期轴所属年份。
             month (int): 日期轴所属月份。
+            person_id (Optional[int]): 可选人物 ID，仅聚合该人物的有效照片。
         返回值说明：AlbumAxisResult - 轴层级与有数据的分组项列表。
         """
         target_types: List[str] = AlbumService.MEDIA_TYPES
@@ -118,7 +122,8 @@ class AlbumService:
         axis_sort_by: str = 'file_name' if level == 'initial' else DBConstants.FileIndex.ALBUM_TIME_FIELD
         axis_order_asc: bool = True if level == 'initial' else order_asc
         raw_items: List[AlbumAxisItemDBModel] = DBOperations.get_album_axis(
-            level, axis_sort_by, axis_order_asc, search_query, target_types, year, month
+            level, axis_sort_by, axis_order_asc, search_query, target_types, year, month,
+            person_id=person_id
         )
         items: List[AlbumAxisItemResult] = [
             AlbumAxisItemResult(key=item.key, first_path=item.first_path, count=item.count)

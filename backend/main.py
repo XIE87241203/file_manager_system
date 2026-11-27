@@ -91,6 +91,9 @@ _MEMBER_ALLOWED_PATHS: set[str] = {
     '/api/album/axis',
     '/api/album/media',
     '/api/album/download',
+    '/api/album/people',
+    '/api/album/face/file',
+    '/api/album/face/avatar',
     '/api/file_repository/thumbnail/view',
     '/api/file_repository/thumbnail/ensure',
     '/api/system/version',
@@ -130,7 +133,11 @@ def enforce_repo_permissions() -> Optional[Tuple[Any, int]]:
     if not permission:
         LogUtils.error(t('user_repo_permission_denied_log', username=username, path=path))
         return error_response(t('user_repo_permission_denied'), 403)
-    if permission == DBConstants.UserRepositoryPermission.PERMISSION_MEMBER and path not in _MEMBER_ALLOWED_PATHS:
+    is_person_detail_read: bool = (
+        request.method in ('GET', 'HEAD') and path.startswith('/api/album/people/')
+    )
+    is_member_allowed: bool = path in _MEMBER_ALLOWED_PATHS or is_person_detail_read
+    if permission == DBConstants.UserRepositoryPermission.PERMISSION_MEMBER and not is_member_allowed:
         LogUtils.error(t('user_repo_member_readonly_log', username=username, path=path))
         return error_response(t('user_repo_member_readonly'), 403)
     return None

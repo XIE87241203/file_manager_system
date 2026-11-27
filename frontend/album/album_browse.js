@@ -1,6 +1,7 @@
 /**
  * 用途说明：相册浏览页面逻辑，负责按时间/文件名/文件大小全局排序与瀑布流渲染、动态时间轴/字母尺导航、搜索、
  * 无限滚动、按需生成缩略图、单项/批量下载与删除（移入回收站），以及媒体预览弹窗（图片/视频切换、下载、删除）。
+ * 人物相册复用同一列表与标尺，并支持按具体人脸纠错人物归属。
  * 模块划分：State（状态）、UIController（DOM 与渲染）、API（接口封装）、App（入口与事件绑定）。
  */
 
@@ -55,6 +56,23 @@ const State = {
     scanInterval: null, // 索引扫描或缺失信息补全的进度轮询定时器，null 表示当前未运行
     scanTaskType: '', // 当前任务类型：scan 表示建立索引，metadata 表示补全缺少信息
     repoPermission: '', // 当前仓库权限：admin/member，成员仅可浏览
+    personId: 0, // 当前人物相册的人物 ID，0 表示全部媒体
+    personName: '', // 当前人物显示名称，用于人物上下文与纠错提示
+    correction: {
+        filePath: '', // 当前正在纠错的照片完整路径
+        requestToken: 0, // 请求代次，关闭或切换照片后丢弃旧响应
+        faces: [], // 当前照片的人脸列表
+        people: [], // 已加载的可选人物列表
+        afterId: 0, // 人物选项下一批游标
+        total: 0, // 人物选项总数
+        hasMore: true, // 是否还有未加载的人物选项
+        errorMessage: '', // 首次加载失败文案，重试后清空
+        dirtyFaces: new Set(), // 已修改归属但尚未保存的人脸 ID
+        selectedTargets: new Map(), // 人脸 ID -> 用户下拉选择的目标人物 ID
+        loading: false, // 是否正在加载照片人脸或首批人物
+        loadingMore: false, // 是否正在加载更多人物选项
+        saving: false // 是否正在提交纠错，防止重复保存
+    },
     sentinelObserver: null,
     topSentinelObserver: null,
     cardObserver: null,
@@ -95,7 +113,8 @@ const API = {
             search: State.search,
             file_type: State.fileType,
             sort_by: State.sortBy,
-            order_asc: State.orderAsc
+            order_asc: State.orderAsc,
+            person_id: State.personId || ''
         }, onSuccess, onError);
     },
 
@@ -112,7 +131,8 @@ const API = {
             search: State.search,
             file_type: State.fileType,
             sort_by: State.sortBy,
-            order_asc: State.orderAsc
+            order_asc: State.orderAsc,
+            person_id: State.personId || ''
         }, onSuccess, onError);
     },
 
@@ -168,6 +188,33 @@ const API = {
      */
     getScanProgress(onSuccess, onError) {
         AlbumBrowseRequest.getProgress(onSuccess, onError);
+    },
+
+    /**
+     * 用途说明：获取照片中的全部人脸及当前归属人物。
+     * 入参说明：filePath (string) - 照片完整路径；onSuccess (Function) - 成功回调；onError (Function) - 失败回调。
+     * 返回值说明：无
+     */
+    getFileFaces(filePath, onSuccess, onError) {
+        PhotoCategoriesRequest.getFileFaces(filePath, onSuccess, onError);
+    },
+
+    /**
+     * 用途说明：加载纠错弹窗可选人物，按 ID 分批获取。
+     * 入参说明：afterId (number) - 人物游标；onSuccess (Function) - 成功回调；onError (Function) - 失败回调。
+     * 返回值说明：无
+     */
+    listPeople(afterId, onSuccess, onError) {
+        PhotoCategoriesRequest.listPeople(afterId, 100, onSuccess, onError);
+    },
+
+    /**
+     * 用途说明：提交单个人脸的人物归属纠错。
+     * 入参说明：faceId (number) - 人脸 ID；personId (number) - 目标人物 ID；onSuccess (Function) - 成功回调；onError (Function) - 失败回调。
+     * 返回值说明：无
+     */
+    correctFace(faceId, personId, onSuccess, onError) {
+        PhotoCategoriesRequest.correctFace(faceId, personId, onSuccess, onError);
     }
 };
 
@@ -187,6 +234,10 @@ const UIController = {
         SearchHeaderToolbar.init({
             searchHint: I18nManager.t('album.search_placeholder'),
             searchCallback: (content) => App.handleSearch(content),
+            backCallback: () => {
+                if (State.personId > 0) window.location.href = 'photo_categories.html?view=people';
+                else window.history.back();
+            },
             menuCallback: (e) => this.showMenu(e)
         });
 
@@ -195,6 +246,9 @@ const UIController = {
 
         this.elements = {
             pageContent: document.getElementById('album-page-content'),
+            personBar: document.getElementById('album-person-bar'),
+            personBack: document.getElementById('album-person-back'),
+            personName: document.getElementById('album-person-name'),
             timelineTicks: document.getElementById('album-timeline-ticks'),
             layout: document.getElementById('album-layout'),
             timeline: document.getElementById('album-timeline'),
@@ -227,6 +281,7 @@ const UIController = {
             previewSelectBtn: document.getElementById('album-preview-select'),
             previewSelectedCount: document.getElementById('album-preview-selected-count'),
             previewDownloadBtn: document.getElementById('album-preview-download'),
+            previewCorrectBtn: document.getElementById('album-preview-correct'),
             previewDeleteBtn: document.getElementById('album-preview-delete'),
             previewDetailBtn: document.getElementById('album-preview-detail'),
             previewCloseBtn: document.getElementById('album-preview-close'),
@@ -240,11 +295,25 @@ const UIController = {
             detailSize: document.getElementById('album-detail-size'),
             detailLocation: document.getElementById('album-detail-location'),
             previewPrevBtn: document.getElementById('album-preview-prev'),
-            previewNextBtn: document.getElementById('album-preview-next')
+            previewNextBtn: document.getElementById('album-preview-next'),
+            correctionMask: document.getElementById('album-correction-mask'),
+            correctionFileName: document.getElementById('album-correction-file-name'),
+            correctionClose: document.getElementById('album-correction-close'),
+            correctionLoading: document.getElementById('album-correction-loading'),
+            correctionEmpty: document.getElementById('album-correction-empty'),
+            correctionError: document.getElementById('album-correction-error'),
+            correctionErrorText: document.getElementById('album-correction-error-text'),
+            correctionRetry: document.getElementById('album-correction-retry'),
+            correctionList: document.getElementById('album-correction-list'),
+            correctionMore: document.getElementById('album-correction-more'),
+            correctionMoreBtn: document.getElementById('album-correction-more-btn'),
+            correctionCancel: document.getElementById('album-correction-cancel'),
+            correctionSave: document.getElementById('album-correction-save')
         };
 
         this.initObservers();
         this.bindPreviewEvents();
+        this.bindCorrectionEvents();
         this.bindDetailResize();
         this.bindTypeFilter();
         this.bindSortFilter();
@@ -253,23 +322,47 @@ const UIController = {
         this.bindSidebarResize();
         this.bindSidebarToggle();
         document.addEventListener('appearance:languagechange', () => {
+            this.updatePersonContext();
             this.updateAxisMode();
             this.updateEmptyState();
             this.loadAxis();
         });
+        this.updatePersonContext();
         this.updateAxisMode();
         this.applyPermissionUI();
     },
 
     /**
-     * 用途说明：按当前仓库权限显示或隐藏删除与索引管理入口，仓库成员仅保留浏览、选择和下载能力。
+     * 用途说明：显示或隐藏人物相册上下文栏，并绑定返回人物目录事件。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    updatePersonContext() {
+        const visible = State.personId > 0;
+        if (this.elements.personBar) this.elements.personBar.classList.toggle('hidden', !visible);
+        if (this.elements.personName && visible) {
+            this.elements.personName.textContent = State.personName || I18nManager.t('album.person_default_name', { id: State.personId });
+        }
+        if (this.elements.personBack && visible && !this.elements.personBack.dataset.bound) {
+            this.elements.personBack.dataset.bound = '1';
+            this.elements.personBack.onclick = () => {
+                window.location.href = 'photo_categories.html?view=people';
+            };
+        }
+    },
+
+    /**
+     * 用途说明：按当前仓库权限显示或隐藏删除、索引管理与人脸纠错入口，仓库成员仅保留浏览、选择和下载能力。
      * 入参说明：无
      * 返回值说明：无
      */
     applyPermissionUI() {
         const canManage = State.repoPermission === 'admin';
+        const canCorrect = canManage && State.personId > 0;
         if (this.elements.deleteSelectedBtn) this.elements.deleteSelectedBtn.classList.toggle('hidden', !canManage);
         if (this.elements.previewDeleteBtn) this.elements.previewDeleteBtn.classList.toggle('hidden', !canManage);
+        if (this.elements.previewCorrectBtn) this.elements.previewCorrectBtn.classList.toggle('hidden', !canCorrect);
+        document.querySelectorAll('.album-action-correct').forEach(button => button.classList.toggle('hidden', !canCorrect));
         const menuBtn = document.getElementById('btn-menu');
         if (menuBtn) menuBtn.classList.toggle('hidden', !canManage);
         this.updateSelectionBar();
@@ -741,6 +834,185 @@ const UIController = {
     },
 
     /**
+     * 用途说明：绑定人脸纠错弹窗的关闭、重试、加载更多与保存事件。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    bindCorrectionEvents() {
+        if (this.elements.correctionClose) this.elements.correctionClose.onclick = () => this.closeCorrection();
+        if (this.elements.correctionCancel) this.elements.correctionCancel.onclick = () => this.closeCorrection();
+        if (this.elements.correctionRetry) this.elements.correctionRetry.onclick = () => App.loadCorrectionData(true);
+        if (this.elements.correctionMoreBtn) this.elements.correctionMoreBtn.onclick = () => App.loadMorePeople();
+        if (this.elements.correctionSave) this.elements.correctionSave.onclick = () => App.saveCorrection();
+        if (this.elements.correctionMask) {
+            this.elements.correctionMask.addEventListener('click', (event) => {
+                if (event.target === this.elements.correctionMask) this.closeCorrection();
+            });
+        }
+    },
+
+    /**
+     * 用途说明：打开指定照片的人脸纠错弹窗，仅人物相册管理员可操作。
+     * 入参说明：item (Object) - 当前照片媒体项，包含 file_path 与 file_name。
+     * 返回值说明：无
+     */
+    openCorrection(item) {
+        if (!item || State.repoPermission !== 'admin' || State.personId <= 0 || item.file_type === 'video') return;
+        App.loadCorrectionData(true, item);
+    },
+
+    /**
+     * 用途说明：重置并显示人脸纠错弹窗。
+     * 入参说明：item (Object) - 当前照片媒体项。
+     * 返回值说明：无
+     */
+    showCorrection(item) {
+        State.correction.filePath = item.file_path;
+        State.correction.faces = [];
+        State.correction.people = [];
+        State.correction.afterId = 0;
+        State.correction.total = 0;
+        State.correction.hasMore = true;
+        State.correction.errorMessage = '';
+        State.correction.dirtyFaces.clear();
+        State.correction.selectedTargets.clear();
+        if (this.elements.correctionFileName) this.elements.correctionFileName.textContent = item.file_name;
+        if (this.elements.correctionMask) {
+            this.elements.correctionMask.classList.remove('hidden');
+            this.elements.correctionMask.setAttribute('aria-hidden', 'false');
+        }
+        document.body.classList.add('album-correction-open');
+        this.renderCorrection();
+    },
+
+    /**
+     * 用途说明：关闭人脸纠错弹窗并废弃未完成请求。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    closeCorrection() {
+        if (State.correction.saving) return;
+        State.correction.requestToken++;
+        State.correction.filePath = '';
+        State.correction.loading = false;
+        State.correction.loadingMore = false;
+        State.correction.saving = false;
+        if (this.elements.correctionMask) {
+            this.elements.correctionMask.classList.add('hidden');
+            this.elements.correctionMask.setAttribute('aria-hidden', 'true');
+        }
+        document.body.classList.remove('album-correction-open');
+    },
+
+    /**
+     * 用途说明：渲染纠错弹窗加载状态、错误提示、空状态与人物加载更多按钮。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    renderCorrectionStatus() {
+        const correction = State.correction;
+        const hasError = Boolean(correction.errorMessage);
+        if (this.elements.correctionLoading) this.elements.correctionLoading.classList.toggle('hidden', !correction.loading);
+        if (this.elements.correctionEmpty) {
+            this.elements.correctionEmpty.classList.toggle('hidden', correction.loading || hasError || correction.faces.length > 0);
+        }
+        if (this.elements.correctionError) this.elements.correctionError.classList.toggle('hidden', !hasError);
+        if (this.elements.correctionErrorText && correction.errorMessage) this.elements.correctionErrorText.textContent = correction.errorMessage;
+        if (this.elements.correctionMore) {
+            this.elements.correctionMore.classList.toggle('hidden', correction.loading || hasError || !correction.hasMore || correction.faces.length === 0);
+        }
+        if (this.elements.correctionMoreBtn) this.elements.correctionMoreBtn.disabled = correction.loadingMore;
+        if (this.elements.correctionSave) {
+            this.elements.correctionSave.disabled = correction.loading || correction.saving || hasError || correction.dirtyFaces.size === 0;
+        }
+    },
+
+    /**
+     * 用途说明：渲染照片中的每张脸，展示裁剪头像、当前归属与人物选择下拉框。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    renderCorrectionList() {
+        if (!this.elements.correctionList) return;
+        const fragment = document.createDocumentFragment();
+        State.correction.faces.forEach((face, index) => {
+            const row = document.createElement('div');
+            row.className = 'album-correction-face';
+            row.setAttribute('data-face-id', String(face.id));
+
+            const avatar = document.createElement('img');
+            avatar.className = 'album-correction-avatar';
+            avatar.alt = I18nManager.t('album.correct_face_label', { index: index + 1 });
+            avatar.src = PhotoCategoriesRequest.buildAvatarUrl(face.id);
+            row.appendChild(avatar);
+
+            const info = document.createElement('div');
+            info.className = 'album-correction-face-info';
+            const label = document.createElement('span');
+            label.className = 'album-correction-face-label';
+            label.textContent = I18nManager.t('album.correct_face_label', { index: index + 1 });
+            info.appendChild(label);
+            const current = document.createElement('span');
+            current.className = 'album-correction-current';
+            current.textContent = face.person_name || I18nManager.t('album.correct_unassigned');
+            info.appendChild(current);
+            row.appendChild(info);
+
+            const select = document.createElement('select');
+            select.className = 'input-field album-correction-select';
+            select.setAttribute('aria-label', I18nManager.t('album.correct_face_label', { index: index + 1 }));
+            const emptyOption = document.createElement('option');
+            emptyOption.value = '';
+            emptyOption.textContent = I18nManager.t('album.correct_select_person');
+            select.appendChild(emptyOption);
+            State.correction.people.forEach(person => {
+                const option = document.createElement('option');
+                option.value = String(person.id);
+                option.textContent = person.name || I18nManager.t('album.person_default_name', { id: person.id });
+                select.appendChild(option);
+            });
+            // 当前归属人物可能尚未加载到下拉框，保留该选项避免误显示为未分配。
+            if (face.person_id && !State.correction.people.some(person => person.id === face.person_id)) {
+                const currentOption = document.createElement('option');
+                currentOption.value = String(face.person_id);
+                currentOption.textContent = face.person_name || I18nManager.t('album.person_default_name', { id: face.person_id });
+                select.appendChild(currentOption);
+            }
+            const target = State.correction.selectedTargets.has(face.id)
+                ? State.correction.selectedTargets.get(face.id)
+                : face.person_id;
+            select.value = target ? String(target) : '';
+            select.disabled = State.correction.saving;
+            select.onchange = () => {
+                const personId = Number(select.value);
+                if (!Number.isInteger(personId) || personId <= 0) {
+                    State.correction.selectedTargets.delete(face.id);
+                    State.correction.dirtyFaces.delete(face.id);
+                } else {
+                    State.correction.selectedTargets.set(face.id, personId);
+                    if (personId !== face.person_id) State.correction.dirtyFaces.add(face.id);
+                    else State.correction.dirtyFaces.delete(face.id);
+                }
+                this.renderCorrectionStatus();
+            };
+            row.appendChild(select);
+            fragment.appendChild(row);
+        });
+        this.elements.correctionList.replaceChildren(fragment);
+        this.renderCorrectionStatus();
+    },
+
+    /**
+     * 用途说明：刷新纠错弹窗全部状态与人物选择列表。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    renderCorrection() {
+        this.renderCorrectionStatus();
+        this.renderCorrectionList();
+    },
+
+    /**
      * 用途说明：绑定预览弹窗的按钮与键盘事件。
      * 入参说明：无
      * 返回值说明：无
@@ -782,6 +1054,12 @@ const UIController = {
                 if (item) this.showDetail(item);
             };
         }
+        if (this.elements.previewCorrectBtn) {
+            this.elements.previewCorrectBtn.onclick = () => {
+                const item = State.items[State.previewIndex];
+                if (item) this.openCorrection(item);
+            };
+        }
         if (this.elements.detailCloseBtn) {
             this.elements.detailCloseBtn.onclick = () => this.closeDetail();
         }
@@ -792,6 +1070,12 @@ const UIController = {
             });
         }
         document.addEventListener('keydown', (e) => {
+            // 纠错弹窗位于预览之上，Esc 优先关闭纠错弹窗
+            if (e.key === 'Escape' && this.elements.correctionMask
+                && !this.elements.correctionMask.classList.contains('hidden')) {
+                this.closeCorrection();
+                return;
+            }
             // 详情侧边栏打开时，Esc 优先关闭侧边栏
             if (e.key === 'Escape' && this.elements.detailPanel
                 && !this.elements.detailPanel.classList.contains('hidden')) {
@@ -862,7 +1146,7 @@ const UIController = {
     },
 
     /**
-     * 用途说明：根据媒体数据创建瀑布流卡片（含缩略图/占位图、勾选框、详情、下载与删除按钮）。
+     * 用途说明：根据媒体数据创建瀑布流卡片（含缩略图/占位图、勾选框、详情、下载、纠错与删除按钮）。
      * 入参说明：item (Object) - 媒体项 {file_path, file_name, file_type, thumbnail_path, media_width, media_height}。
      * 返回值说明：HTMLElement - 创建好的卡片元素。
      */
@@ -955,6 +1239,21 @@ const UIController = {
             App.downloadFiles([item.file_path]);
         };
         actions.appendChild(downloadBtn);
+        if (State.personId > 0 && State.repoPermission === 'admin' && item.file_type !== 'video') {
+            const correctBtn = document.createElement('button');
+            correctBtn.type = 'button';
+            correctBtn.className = 'album-action-btn album-action-correct';
+            correctBtn.title = I18nManager.t('album.correct_open');
+            const correctIcon = document.createElement('span');
+            correctIcon.className = 'theme-icon icon-tools';
+            correctIcon.setAttribute('aria-hidden', 'true');
+            correctBtn.appendChild(correctIcon);
+            correctBtn.onclick = (e) => {
+                e.stopPropagation();
+                this.openCorrection(item);
+            };
+            actions.appendChild(correctBtn);
+        }
         if (State.repoPermission === 'admin') {
             const deleteBtn = document.createElement('button');
             deleteBtn.type = 'button';
@@ -1742,6 +2041,9 @@ const UIController = {
         const hasMultiple = State.items.length > 1;
         if (this.elements.previewPrevBtn) this.elements.previewPrevBtn.classList.toggle('hidden', !hasMultiple);
         if (this.elements.previewNextBtn) this.elements.previewNextBtn.classList.toggle('hidden', !hasMultiple);
+        if (this.elements.previewCorrectBtn) {
+            this.elements.previewCorrectBtn.classList.toggle('hidden', State.repoPermission !== 'admin' || State.personId <= 0 || item.file_type === 'video');
+        }
         this.syncPreviewSelectionState();
     },
 
@@ -1829,6 +2131,7 @@ const UIController = {
      */
     closePreview() {
         State.previewIndex = -1;
+        if (this.elements.correctionMask && !this.elements.correctionMask.classList.contains('hidden')) this.closeCorrection();
         if (this.elements.previewMask) this.elements.previewMask.classList.add('hidden');
         if (this.elements.previewBody) this.elements.previewBody.textContent = '';
         // 预览关闭时一并关闭详情侧边栏
@@ -1845,6 +2148,10 @@ const App = {
      * 返回值说明：无
      */
     init() {
+        const params = new URLSearchParams(window.location.search);
+        const personId = Number(params.get('person_id'));
+        State.personId = Number.isInteger(personId) && personId > 0 ? personId : 0;
+        State.personName = params.get('person_name') || '';
         UIController.init();
         this.bindToolbarActions();
         API.getCurrentUser(
@@ -1861,6 +2168,160 @@ const App = {
                 this.loadFirstPage();
             }
         );
+    },
+
+    /**
+     * 用途说明：加载纠错所需照片人脸与人物选项，首次加载时清空旧数据。
+     * 入参说明：reset (boolean) - 是否重新加载首批数据；item (Object) - 可选照片媒体项，首次打开时传入。
+     * 返回值说明：无
+     */
+    loadCorrectionData(reset, item) {
+        if (item) UIController.showCorrection(item);
+        if (!State.correction.filePath) return;
+        const token = ++State.correction.requestToken;
+        if (reset) {
+            State.correction.faces = [];
+            State.correction.people = [];
+            State.correction.afterId = 0;
+            State.correction.total = 0;
+            State.correction.hasMore = true;
+            State.correction.errorMessage = '';
+            State.correction.dirtyFaces.clear();
+            State.correction.selectedTargets.clear();
+        }
+        State.correction.loading = true;
+        UIController.renderCorrection();
+
+        /** @type {number} */
+        let pending = 2;
+        const finishOne = () => {
+            pending--;
+            if (pending === 0 && token === State.correction.requestToken) {
+                State.correction.loading = false;
+                UIController.renderCorrection();
+            }
+        };
+        const failOne = (message) => {
+            if (token !== State.correction.requestToken) return;
+            State.correction.errorMessage = State.correction.errorMessage || message;
+        };
+
+        API.getFileFaces(State.correction.filePath, (data) => {
+            if (token !== State.correction.requestToken) return;
+            State.correction.faces = (data && data.faces) || [];
+            finishOne();
+        }, (message) => {
+            if (token !== State.correction.requestToken) return;
+            failOne(message || I18nManager.t('album.correct_load_failed'));
+            finishOne();
+        });
+        API.listPeople(0, (data) => {
+            if (token !== State.correction.requestToken) return;
+            State.correction.people = (data && data.list) || [];
+            State.correction.total = Number(data && data.total) || 0;
+            State.correction.afterId = State.correction.people.length > 0
+                ? Number(State.correction.people[State.correction.people.length - 1].id) : 0;
+            State.correction.hasMore = Boolean(data && data.cluster_pending)
+                || (State.correction.people.length > 0 && State.correction.people.length < State.correction.total);
+            finishOne();
+        }, (message) => {
+            if (token !== State.correction.requestToken) return;
+            failOne(message || I18nManager.t('album.people_load_failed'));
+            finishOne();
+        });
+    },
+
+    /**
+     * 用途说明：为纠错下拉框继续加载下一批人物，并保留已选归属。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    loadMorePeople() {
+        const correction = State.correction;
+        if (correction.loading || correction.loadingMore || !correction.hasMore) return;
+        const token = correction.requestToken;
+        correction.loadingMore = true;
+        UIController.renderCorrectionStatus();
+        API.listPeople(correction.afterId, (data) => {
+            if (token !== correction.requestToken) return;
+            const list = (data && data.list) || [];
+            correction.people = correction.people.concat(list);
+            correction.total = Number(data && data.total) || correction.total;
+            correction.afterId = list.length > 0 ? Number(list[list.length - 1].id) : correction.afterId;
+            correction.hasMore = Boolean(data && data.cluster_pending)
+                || (list.length > 0 && correction.people.length < correction.total);
+            correction.loadingMore = false;
+            UIController.renderCorrection();
+        }, (message) => {
+            if (token !== correction.requestToken) return;
+            correction.loadingMore = false;
+            UIController.renderCorrectionStatus();
+            Toast.show(message || I18nManager.t('album.people_load_failed'));
+        });
+    },
+
+    /**
+     * 用途说明：顺序提交已修改的人脸归属，全部成功后关闭弹窗；若照片不再属于当前人物则从列表移除。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    saveCorrection() {
+        const correction = State.correction;
+        if (correction.saving || correction.loading || correction.dirtyFaces.size === 0) return;
+        const changes = Array.from(correction.dirtyFaces).map(faceId => {
+            const face = correction.faces.find(item => item.id === faceId);
+            return face ? { faceId, personId: correction.selectedTargets.get(faceId) } : null;
+        }).filter(change => change && Number.isInteger(change.personId) && change.personId > 0);
+        if (changes.length === 0) return;
+
+        correction.saving = true;
+        UIController.renderCorrection();
+        const token = correction.requestToken;
+        const filePath = correction.filePath;
+        /** @type {number} */
+        let index = 0;
+        const submitNext = () => {
+            if (token !== correction.requestToken) return;
+            if (index >= changes.length) {
+                correction.saving = false;
+                UIController.closeCorrection();
+                Toast.show(I18nManager.t('album.correct_success'));
+                const stillBelongs = correction.faces.some(face => face.person_id === State.personId);
+                const previewItem = State.items[State.previewIndex];
+                const wasPreviewingFile = Boolean(previewItem && previewItem.file_path === filePath);
+                if (!stillBelongs) {
+                    State.items = State.items.filter(item => item.file_path !== filePath);
+                    State.total = Math.max(0, State.total - 1);
+                    UIController.removeByPaths([filePath]);
+                    UIController.updateSelectionBar();
+                    if (wasPreviewingFile) UIController.closePreview();
+                    UIController.loadAxis();
+                    if (State.hasMore) this.refillCurrentPage();
+                }
+                return;
+            }
+            const change = changes[index];
+            API.correctFace(change.faceId, change.personId, () => {
+                const face = correction.faces.find(item => item.id === change.faceId);
+                if (face) {
+                    face.person_id = change.personId;
+                    const person = correction.people.find(item => item.id === change.personId);
+                    face.person_name = person
+                        ? (person.name || I18nManager.t('album.person_default_name', { id: person.id }))
+                        : face.person_name;
+                }
+                correction.dirtyFaces.delete(change.faceId);
+                correction.selectedTargets.delete(change.faceId);
+                index++;
+                submitNext();
+            }, (message) => {
+                if (token !== correction.requestToken) return;
+                correction.saving = false;
+                UIController.renderCorrection();
+                Toast.show(message || I18nManager.t('album.correct_failed'));
+            });
+        };
+        submitNext();
     },
 
     /**

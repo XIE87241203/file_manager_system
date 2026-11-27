@@ -1,11 +1,13 @@
 import os
 from dataclasses import asdict
+from io import BytesIO
 from typing import Any, Optional, Tuple
 
 from flask import Blueprint, request, send_file
 
 from backend.album.album_service import AlbumService
 from backend.album.face_service import FaceService
+from backend.album.face_people_service import FacePeopleService
 from backend.auth.auth_middleware import admin_required, token_required
 from backend.common.file_type_enum import FileType
 from backend.common.i18n_utils import t
@@ -18,6 +20,12 @@ from backend.model.album_axis_result import AlbumAxisResult
 from backend.model.album_settings_result import AlbumSettingsResult
 from backend.model.db.file_index_db_model import FileIndexDBModel
 from backend.model.face_index_result import FaceTaskStatusResult
+from backend.model.face_person_result import (
+    FaceFileResult,
+    FacePeoplePageResult,
+    FacePersonCorrectionResult,
+    FacePersonResult,
+)
 from backend.model.thumbnail_dispatch_result import ThumbnailDispatchResult
 from backend.model.thumbnail_usage_result import ThumbnailUsageResult
 from backend.model.cursor_pagination_result import CursorPaginationResult
@@ -53,6 +61,33 @@ def _apply_repo_id_from_query() -> None:
         pass
 
 
+def _parse_positive_int(raw_value: Optional[str]) -> Optional[int]:
+    """
+    用途说明：把查询参数解析为正整数，拒绝布尔语义、零、负数和非数字文本。
+    入参说明：raw_value - 请求参数字符串；None 表示未提供。
+    返回值说明：Optional[int] - 正整数；未提供或非法时返回 None。
+    """
+    if raw_value is None:
+        return None
+    try:
+        value: int = int(raw_value)
+    except (TypeError, ValueError):
+        return None
+    return value if value > 0 else None
+
+
+def _can_manage_face_people() -> bool:
+    """
+    用途说明：判断当前登录用户是否为系统管理员或当前仓库管理员。
+    入参说明：无，用户名和仓库 ID 来自当前请求上下文。
+    返回值说明：bool - 允许重命名或纠错时返回 True，普通成员返回 False。
+    """
+    username: str = _get_current_user()
+    return userService.is_admin(username) or userService.get_repo_permission(
+        username, get_current_repo_id()
+    ) == DBConstants.UserRepositoryPermission.PERMISSION_ADMIN
+
+
 @album_bp.route('/list', methods=['GET'])
 @token_required
 def list_album_media() -> Tuple[Any, int]:
@@ -67,6 +102,7 @@ def list_album_media() -> Tuple[Any, int]:
         order_asc (bool): 是否升序，默认 false。
         search (str): 文件名搜索关键词。
         file_type (str): 媒体类型筛选，空串为全部，可选 image（仅图片）/ video（仅视频）；非法值按全部处理。
+        person_id (int): 可选人物 ID，仅返回该人物的有效照片，多脸照片不重复。
     返回值说明：统一 JSON 响应，data 为游标分页结果。
     """
     limit: int = request.args.get('limit', default=50, type=int)
@@ -79,10 +115,14 @@ def list_album_media() -> Tuple[Any, int]:
     file_type: str = request.args.get('file_type', default='').strip()
     if file_type not in ('', FileType.IMAGE.value, FileType.VIDEO.value):
         file_type = ''
+    raw_person_id: Optional[str] = request.args.get('person_id')
+    person_id: Optional[int] = _parse_positive_int(raw_person_id)
+    if raw_person_id is not None and person_id is None:
+        return error_response(t('face_person_invalid_params'), 400)
 
     result: CursorPaginationResult = AlbumService.get_album_list(
         limit, sort_by, order_asc, search_query, file_type,
-        last_path, anchor_path, before_path
+        last_path, anchor_path, before_path, person_id=person_id
     )
     return success_response(t('album_list_success'), data=asdict(result))
 
@@ -100,6 +140,7 @@ def get_album_axis() -> Tuple[Any, int]:
         order_asc (bool): 是否升序，默认 false。
         search (str): 文件名搜索关键词。
         file_type (str): 媒体类型筛选，空串为全部，可选 image/video。
+        person_id (int): 可选人物 ID，仅聚合该人物的有效照片。
     返回值说明：统一 JSON 响应，data 为 AlbumAxisResult。
     """
     level: str = request.args.get('level', default='').strip()
@@ -119,11 +160,139 @@ def get_album_axis() -> Tuple[Any, int]:
     file_type: str = request.args.get('file_type', default='').strip()
     if file_type not in ('', FileType.IMAGE.value, FileType.VIDEO.value):
         file_type = ''
+    raw_person_id: Optional[str] = request.args.get('person_id')
+    person_id: Optional[int] = _parse_positive_int(raw_person_id)
+    if raw_person_id is not None and person_id is None:
+        return error_response(t('face_person_invalid_params'), 400)
 
     result: AlbumAxisResult = AlbumService.get_axis(
-        level, sort_by, order_asc, search_query, file_type, year, month
+        level, sort_by, order_asc, search_query, file_type, year, month, person_id=person_id
     )
     return success_response(t('album_axis_success'), data=asdict(result))
+
+
+@album_bp.route('/people', methods=['GET'])
+@token_required
+def list_album_people() -> Tuple[Any, int]:
+    """
+    用途说明：单次最多补分组 200 条旧脸后，按人物 ID 游标返回至少有一张有效照片的人物。
+    入参说明（Query）：after_id (int) - 人物游标，默认 0；limit (int) - 每批 1-500，默认 100。
+    返回值说明：统一 JSON 响应，data 为 FacePeoplePageResult；cluster_pending 表示仍有后续批次，成员可只读访问。
+    """
+    raw_after_id: Optional[str] = request.args.get('after_id', default='0')
+    raw_limit: Optional[str] = request.args.get('limit', default='100')
+    try:
+        after_id: int = int(raw_after_id)
+        limit: int = int(raw_limit)
+    except (TypeError, ValueError):
+        return error_response(t('face_person_invalid_params'), 400)
+    if after_id < 0 or not 1 <= limit <= 500:
+        return error_response(t('face_person_invalid_params'), 400)
+    try:
+        result: FacePeoplePageResult = FacePeopleService.list_people(after_id, limit)
+    except Exception as e:
+        LogUtils.error(t('face_person_list_failed_log', error=str(e)))
+        return error_response(t('face_person_operation_failed'), 500)
+    return success_response(t('face_person_list_success'), data=asdict(result))
+
+
+@album_bp.route('/people/<int:person_id>', methods=['GET'])
+@token_required
+def get_album_person(person_id: int) -> Tuple[Any, int]:
+    """
+    用途说明：获取单个人物详情及头像定位信息。
+    入参说明：person_id (int) - 路径参数人物 ID，必须为正整数。
+    返回值说明：统一 JSON 响应，data 为人物详情；不存在或无有效照片时返回 404。
+    """
+    if person_id <= 0:
+        return error_response(t('face_person_invalid_params'), 400)
+    person: Optional[FacePersonResult] = FacePeopleService.get_person(person_id)
+    if person is None:
+        return error_response(t('face_person_not_found'), 404)
+    return success_response(t('face_person_get_success'), data=asdict(person))
+
+
+@album_bp.route('/people/rename', methods=['POST'])
+@token_required
+def rename_album_person() -> Tuple[Any, int]:
+    """
+    用途说明：重命名人物，仅系统管理员或当前仓库管理员可操作。
+    入参说明（JSON）：person_id (int) - 正整数人物 ID；name (str) - trim 后 1-50 个字符。
+    返回值说明：统一 JSON 响应，data 为更新后人物详情；参数非法 400，人物无有效照片 404，成员 403。
+    """
+    if not _can_manage_face_people():
+        return error_response(t('user_repo_admin_required'), 403)
+    data: dict = request.get_json(silent=True) or {}
+    person_id: object = data.get('person_id')
+    name_value: object = data.get('name')
+    if isinstance(person_id, bool) or not isinstance(person_id, int) or person_id <= 0:
+        return error_response(t('face_person_invalid_params'), 400)
+    if not isinstance(name_value, str):
+        return error_response(t('face_person_invalid_params'), 400)
+    name: str = name_value.strip()
+    if not 1 <= len(name) <= 50:
+        return error_response(t('face_person_invalid_params'), 400)
+    person: Optional[FacePersonResult] = FacePeopleService.rename_person(person_id, name)
+    if person is None:
+        return error_response(t('face_person_not_found'), 404)
+    return success_response(t('face_person_rename_success'), data=asdict(person))
+
+
+@album_bp.route('/face/file', methods=['GET'])
+@token_required
+def get_album_face_file() -> Tuple[Any, int]:
+    """
+    用途说明：返回有效已索引图片中的全部人脸及人物归属，供照片详情纠错。
+    入参说明（Query）：path (str) - 数据库索引中的图片完整路径。
+    返回值说明：统一 JSON 响应，data 为 {file_path, faces}；路径非法 400，非有效图片 404。
+    """
+    file_path: str = request.args.get('path', default='').strip()
+    if not file_path:
+        return error_response(t('face_person_invalid_params'), 400)
+    result: Optional[FaceFileResult] = FacePeopleService.get_file_faces(file_path)
+    if result is None:
+        return error_response(t('album_media_not_found'), 404)
+    return success_response(t('face_person_file_success'), data=asdict(result))
+
+
+@album_bp.route('/face/correct', methods=['POST'])
+@token_required
+def correct_album_face() -> Tuple[Any, int]:
+    """
+    用途说明：事务内纠错单张人脸的人物归属并更新新旧人物质心和统计。
+    入参说明（JSON）：face_id (int) - 正整数人脸 ID；person_id (int) - 正整数目标人物 ID。
+    返回值说明：统一 JSON 响应，data 为 {face_id, person_id, display_name}；参数非法 400，记录不存在 404，成员 403。
+    """
+    if not _can_manage_face_people():
+        return error_response(t('user_repo_admin_required'), 403)
+    data: dict = request.get_json(silent=True) or {}
+    face_id: object = data.get('face_id')
+    person_id: object = data.get('person_id')
+    if isinstance(face_id, bool) or not isinstance(face_id, int) or face_id <= 0 \
+            or isinstance(person_id, bool) or not isinstance(person_id, int) or person_id <= 0:
+        return error_response(t('face_person_invalid_params'), 400)
+    result: Optional[FacePersonCorrectionResult] = FacePeopleService.correct_face(face_id, person_id)
+    if result is None:
+        return error_response(t('face_person_not_found'), 404)
+    return success_response(t('face_person_correct_success'), data=asdict(result))
+
+
+@album_bp.route('/face/avatar', methods=['GET'])
+@token_required
+def get_album_face_avatar() -> Any:
+    """
+    用途说明：按数据库人脸 ID 生成 JPEG 头像，图片路径只取有效索引，禁止任意路径读取。
+    入参说明（Query）：face_id (int) - 正整数人脸 ID；repo_id (int) - 仓库 ID；token (str) - 登录凭证。
+    返回值说明：JPEG 文件流；参数非法 400，索引或文件无效 404。
+    """
+    _apply_repo_id_from_query()
+    face_id: Optional[int] = _parse_positive_int(request.args.get('face_id'))
+    if face_id is None:
+        return error_response(t('face_person_invalid_params'), 400)
+    avatar: Optional[bytes] = FacePeopleService.get_avatar(face_id)
+    if avatar is None:
+        return error_response(t('face_person_not_found'), 404)
+    return send_file(BytesIO(avatar), mimetype='image/jpeg', conditional=False)
 
 
 @album_bp.route('/media', methods=['GET'])
@@ -335,7 +504,7 @@ def stop_face_recognition() -> Tuple[Any, int]:
 @admin_required
 def clear_face_recognition_data() -> Tuple[Any, int]:
     """
-    用途说明：先停止并清空当前仓库队列，再清空该仓库的人脸特征与图片处理状态。
+    用途说明：先停止并清空当前仓库队列，再清空该仓库的人脸特征、人物归属、人物与图片处理状态。
     入参说明：无（仓库 ID 来自请求上下文）。
     返回值说明：统一 JSON 响应，data 为清理后的任务状态；其他仓库运行中或任务未能在 30 秒内停止时返回 409。
     """

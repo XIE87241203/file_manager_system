@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Deque, Dict, Iterator, List, Optional, Set, Tuple
 
 import cv2
-from PIL import Image
+from PIL import Image, ImageOps
 
 from backend.common.i18n_utils import t
 from backend.common.log_utils import LogUtils
@@ -52,6 +52,8 @@ class ThumbnailGenerator:
     _total_by_repo: Dict[int, int] = {}
     _completed_by_repo: Dict[int, int] = {}
     _generation_by_repo: Dict[int, int] = {}  # 停止时递增，用于取消暂停等待中的已取出任务
+    # 缩略图格式标记：旧缓存未携带该标记，访问时会自动重建以应用 EXIF 方向修正
+    THUMBNAIL_FORMAT_MARKER: bytes = b"file_manager_thumbnail_v2"
     # 同步生成锁：相册按需生成缩略图时避免同一时刻重复写文件
     _generate_now_lock = threading.Lock()
 
@@ -209,11 +211,44 @@ class ThumbnailGenerator:
         """
         return ThumbnailPathUtils.get_existing_thumbnail(file_md5)
 
+    @staticmethod
+    def is_current_thumbnail(thumbnail_path: str) -> bool:
+        """
+        用途说明：检查缩略图是否由当前格式版本生成，用于识别修复前的旧缓存。
+        入参说明：thumbnail_path (str) - 待检查的缩略图绝对路径。
+        返回值说明：bool - JPEG 注释包含当前版本标记时返回 True；文件无效或读取失败返回 False。
+        """
+        try:
+            with Image.open(thumbnail_path) as image:
+                return image.info.get('comment') == ThumbnailGenerator.THUMBNAIL_FORMAT_MARKER
+        except Exception as e:
+            LogUtils.error(t('thumb_gen_error_log', path=thumbnail_path, error=str(e)))
+            return False
+
+    @staticmethod
+    def _mark_thumbnail_file(thumbnail_path: str) -> None:
+        """
+        用途说明：在不重新编码 JPEG 的前提下写入缩略图格式标记，供旧缓存识别使用。
+        入参说明：thumbnail_path (str) - 已生成的 JPEG 缩略图绝对路径。
+        返回值说明：无；文件不是有效 JPEG 时直接返回，由调用方按原流程处理。
+        """
+        marker: bytes = ThumbnailGenerator.THUMBNAIL_FORMAT_MARKER
+        comment_segment: bytes = b'\xff\xfe' + (len(marker) + 2).to_bytes(2, 'big') + marker
+        with open(thumbnail_path, 'r+b') as thumbnail_file:
+            if thumbnail_file.read(2) != b'\xff\xd8':
+                return
+            thumbnail_file.seek(2)
+            remaining_data: bytes = thumbnail_file.read()
+            thumbnail_file.seek(2)
+            thumbnail_file.write(comment_segment)
+            thumbnail_file.write(remaining_data)
+            thumbnail_file.truncate()
+
     def generate_now(self, file_info: FileIndexDBModel, size: int) -> Optional[str]:
         """
         用途说明：同步生成单个文件缩略图（供相册按需生成接口使用），完成后按 MD5 回填数据库路径。
                   锁内会再次检查缩略图是否已存在：同内容文件并发请求时，后到的请求直接复用先到者
-                  的成果，避免对同一文件反复删除重建。
+                  的成果，避免对同一文件反复删除重建。修复前生成的旧缓存没有版本标记，会自动重建。
         入参说明：
             file_info (FileIndexDBModel): 文件索引模型。
             size (int): 缩略图最大边长。
@@ -221,7 +256,7 @@ class ThumbnailGenerator:
         """
         with self._generate_now_lock:
             existing_path: Optional[str] = ThumbnailPathUtils.get_existing_thumbnail(file_info.file_md5)
-            if existing_path:
+            if existing_path and self.is_current_thumbnail(existing_path):
                 DBOperations.update_thumbnail_path_by_md5(file_info.file_md5, existing_path)
                 return existing_path
             _, thumb_path = self._generate_single_thumbnail(file_info, size)
@@ -312,10 +347,12 @@ class ThumbnailGenerator:
             # 图片处理
             if Utils.is_image_file(file_path):
                 with Image.open(file_path) as img:
+                    # 先应用 EXIF 方向再缩放，确保缩略图像素与相册显示方向一致
+                    img = ImageOps.exif_transpose(img)
                     img.thumbnail((size, size))
                     if img.mode != 'RGB':
                         img = img.convert('RGB')
-                    img.save(tmp_path, "JPEG")
+                    img.save(tmp_path, "JPEG", comment=self.THUMBNAIL_FORMAT_MARKER)
                 os.replace(tmp_path, thumb_path)
                 return file_path, thumb_path
 
@@ -349,6 +386,7 @@ class ThumbnailGenerator:
                         resized = cv2.resize(frame, (new_w, new_h))
                         if not cv2.imwrite(tmp_path, resized):
                             return file_path, None
+                        self._mark_thumbnail_file(tmp_path)
                         os.replace(tmp_path, thumb_path)
                         return file_path, thumb_path
                 finally:

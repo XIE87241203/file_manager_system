@@ -219,9 +219,9 @@ class FaceService:
     @classmethod
     def clear_data(cls) -> bool:
         """
-        用途说明：先停止并清空当前仓库队列，再清空该仓库的人脸特征与图片处理状态。
+        用途说明：先停止并清空当前仓库队列，再清空该仓库的人脸特征、人物归属、人物与图片处理状态。
         入参说明：无（仓库 ID 从当前请求上下文读取）。
-        返回值说明：bool - 当前仓库任务已停止且三张人脸队列表清空时返回 True；其他仓库正在运行时返回 False。
+        返回值说明：bool - 当前仓库任务已停止且人脸、人物及相关队列表清空时返回 True；其他仓库正在运行时返回 False。
         """
         repo_id: int = get_current_repo_id()
         try:

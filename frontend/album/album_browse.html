@@ -18,6 +18,15 @@
 
     <main id="album-main-content" class="main-content album-main">
         <div id="album-page-content" class="album-page">
+            <!-- 人物相册上下文：返回人物目录并显示当前人物名称 -->
+            <div id="album-person-bar" class="album-person-bar hidden">
+                <button id="album-person-back" class="album-person-back" type="button" data-i18n-title="album.people_directory" title="">
+                    <span class="theme-icon icon-chevron-left" aria-hidden="true"></span>
+                    <span data-i18n="album.people_directory"></span>
+                </button>
+                <span id="album-person-name" class="album-person-name"></span>
+            </div>
+
             <!-- 多选操作栏：选中项后显示 -->
             <div id="album-selection-bar" class="album-selection-bar hidden">
                 <span id="album-selected-count" class="album-selected-count"></span>
@@ -130,6 +139,7 @@
                 <button id="album-preview-select" class="album-preview-btn album-preview-btn-select" data-i18n-title="album.select_item" title=""><span class="theme-icon icon-check" aria-hidden="true"></span></button>
                 <span id="album-preview-selected-count" class="album-preview-selected-count hidden"></span>
                 <button id="album-preview-download" class="album-preview-btn album-preview-btn-download" data-i18n-title="album.download" title=""><span class="theme-icon icon-download" aria-hidden="true"></span></button>
+                <button id="album-preview-correct" class="album-preview-btn hidden" data-i18n-title="album.correct_open" title=""><span class="theme-icon icon-tools" aria-hidden="true"></span></button>
                 <button id="album-preview-delete" class="album-preview-btn album-preview-btn-danger" data-i18n-title="album.delete" title=""><span class="theme-icon icon-trash" aria-hidden="true"></span></button>
                 <button id="album-preview-detail" class="album-preview-btn" data-i18n-title="album.detail_open" title=""><span class="theme-icon icon-info" aria-hidden="true"></span></button>
                 <button id="album-preview-close" class="album-preview-btn" data-i18n-title="album.preview_close" title=""><span class="theme-icon icon-close" aria-hidden="true"></span></button>
@@ -138,6 +148,35 @@
         <button id="album-preview-prev" class="album-preview-nav album-preview-prev" data-i18n-title="album.preview_prev" title=""><span class="theme-icon icon-chevron-left" aria-hidden="true"></span></button>
         <div id="album-preview-body" class="album-preview-body"></div>
         <button id="album-preview-next" class="album-preview-nav album-preview-next" data-i18n-title="album.preview_next" title=""><span class="theme-icon icon-chevron-right" aria-hidden="true"></span></button>
+    </div>
+
+    <!-- 人脸纠错弹窗：逐个人脸选择归属人物，支持同一照片中的多张脸分别纠错 -->
+    <div id="album-correction-mask" class="modal-mask album-correction-mask hidden" role="dialog" aria-modal="true" aria-labelledby="album-correction-title" aria-hidden="true">
+        <div class="modal-content album-correction-dialog">
+            <div class="album-correction-header">
+                <h3 id="album-correction-title" class="album-correction-title" data-i18n="album.correct_title"></h3>
+                <button id="album-correction-close" class="album-correction-close" type="button" data-i18n-title="common.close" title=""><span class="theme-icon icon-close" aria-hidden="true"></span></button>
+            </div>
+            <p id="album-correction-file-name" class="album-correction-file-name"></p>
+            <p class="album-correction-hint" data-i18n="album.correct_hint"></p>
+            <div id="album-correction-loading" class="album-correction-status" role="status" aria-live="polite">
+                <div class="album-loading-spinner" aria-hidden="true"></div>
+                <span data-i18n="common.loading"></span>
+            </div>
+            <div id="album-correction-empty" class="album-correction-status hidden" data-i18n="album.correct_no_faces"></div>
+            <div id="album-correction-error" class="album-correction-status album-correction-error hidden" role="alert">
+                <span id="album-correction-error-text"></span>
+                <button id="album-correction-retry" class="btn-secondary-large" type="button" data-i18n="album.correct_retry"></button>
+            </div>
+            <div id="album-correction-list" class="album-correction-list"></div>
+            <div id="album-correction-more" class="album-correction-more hidden">
+                <button id="album-correction-more-btn" class="btn-secondary-large" type="button" data-i18n="album.people_load_more"></button>
+            </div>
+            <div class="album-correction-footer">
+                <button id="album-correction-cancel" class="btn-secondary-large flex-1" type="button" data-i18n="common.cancel"></button>
+                <button id="album-correction-save" class="btn-primary-large flex-1" type="button" data-i18n="common.save" disabled></button>
+            </div>
+        </div>
     </div>
 
     <!-- 媒体详情侧边栏：展示文件名、路径、拍摄时间、修改时间、大小与拍摄地点 -->
@@ -191,6 +230,7 @@
     <script src="../common/current_tasks/current_tasks.js"></script>
 
     <!-- 页面逻辑 -->
+    <script src="photo_categories_request.js"></script>
     <script src="album_browse_request.js"></script>
     <script src="album_browse.js"></script>
 </body>

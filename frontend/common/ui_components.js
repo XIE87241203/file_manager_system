@@ -364,7 +364,7 @@ const UIComponents = {
         this.initQuickPreview();
         const apiBase = Request.baseUrl;
         const token = Request.getCookie('token');
-        const imgUrl = `${apiBase}/api/file_repository/thumbnail/view?path=${encodeURIComponent(thumbPath)}&token=${token}`;
+        const imgUrl = `${apiBase}/api/file_repository/thumbnail/view?path=${encodeURIComponent(thumbPath)}&token=${token}&v=2`;
         this._previewPopover.innerHTML = `<img src="${imgUrl}" alt="预览图">`;
         this._previewPopover.style.display = 'block';
         this.moveQuickPreview(e);

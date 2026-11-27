@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title data-i18n="album.photo_categories_title"></title>
+    <script src="/common/theme_manager.js"></script>
+    <link rel="stylesheet" href="../common/common.css">
+    <link rel="stylesheet" href="../common/themes/light/theme.css">
+    <link rel="stylesheet" href="../common/themes/dark/theme.css">
+    <link rel="stylesheet" href="../common/header_toolbar/default/default_header_toolbar.css">
+    <link rel="stylesheet" href="photo_categories.css">
+</head>
+<body class="photo-categories-body">
+    <!-- 顶部工具栏：由 HeaderToolbar 动态初始化 -->
+    <header class="header-bar"></header>
+
+    <main class="main-content photo-categories-main">
+        <div class="photo-categories-container">
+            <!-- 分类目录：人物目录固定为第一项 -->
+            <section id="photo-category-directory" class="photo-category-section">
+                <h2 id="photo-category-title" class="photo-category-section-title" data-i18n="album.photo_categories_title"></h2>
+                <div class="photo-category-grid">
+                    <button id="photo-category-people" class="photo-category-card" type="button">
+                        <span class="photo-category-icon theme-icon icon-folder-open" aria-hidden="true"></span>
+                        <span class="photo-category-copy">
+                            <span class="photo-category-name" data-i18n="album.people_directory"></span>
+                            <span class="photo-category-description" data-i18n="album.people_directory_desc"></span>
+                        </span>
+                        <span id="photo-category-people-count" class="photo-category-count hidden"></span>
+                        <span class="photo-category-arrow theme-icon icon-chevron-right" aria-hidden="true"></span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- 人物目录：头像、姓名、照片数量与批量加载入口 -->
+            <section id="photo-people-directory" class="photo-category-section hidden">
+                <div class="photo-people-heading">
+                    <button id="photo-people-back" class="photo-people-back" type="button" data-i18n-title="album.photo_categories_title" title="">
+                        <span class="theme-icon icon-chevron-left" aria-hidden="true"></span>
+                        <span data-i18n="album.people_directory"></span>
+                    </button>
+                    <span id="photo-people-total" class="photo-people-total" role="status" aria-live="polite"></span>
+                </div>
+                <div id="photo-people-grid" class="photo-people-grid"></div>
+                <div id="photo-people-loading" class="photo-people-status hidden" role="status" aria-live="polite">
+                    <div class="album-loading-spinner" aria-hidden="true"></div>
+                    <span data-i18n="common.loading"></span>
+                </div>
+                <div id="photo-people-empty" class="photo-people-status hidden" data-i18n="album.people_empty"></div>
+                <div id="photo-people-error" class="photo-people-error hidden" role="alert">
+                    <span id="photo-people-error-text"></span>
+                    <button id="photo-people-retry" class="btn-secondary-large" type="button" data-i18n="album.people_retry"></button>
+                </div>
+                <div id="photo-people-load-more" class="photo-people-load-more hidden">
+                    <button id="photo-people-load-more-btn" class="btn-secondary-large" type="button" data-i18n="album.people_load_more"></button>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- 多语言资源 -->
+    <script src="../common/i18n/zh.js"></script>
+    <script src="../common/i18n/en.js"></script>
+    <script src="../common/i18n/i18n_utils.js"></script>
+
+    <!-- 公用工具 -->
+    <script src="../common/common.js"></script>
+    <script src="../common/ui_components.js"></script>
+    <script src="../common/repo_context.js"></script>
+    <script src="../common/request.js"></script>
+    <script src="../common/toast.js"></script>
+    <script src="../common/header_toolbar/default/default_header_toolbar.js"></script>
+
+    <!-- 页面逻辑 -->
+    <script src="photo_categories_request.js"></script>
+    <script src="photo_categories.js"></script>
+</body>
+</html>

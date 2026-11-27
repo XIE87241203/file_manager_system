@@ -34,7 +34,7 @@ const AlbumBrowseRequest = {
      * 返回值说明：string - 可直接用于 img.src 的地址。
      */
     buildThumbnailUrl(thumbPath) {
-        return `/api/file_repository/thumbnail/view?path=${encodeURIComponent(thumbPath)}${this.buildAuthQuery()}`;
+        return `/api/file_repository/thumbnail/view?path=${encodeURIComponent(thumbPath)}${this.buildAuthQuery()}&v=2`;
     },
 
     /**
@@ -58,7 +58,7 @@ const AlbumBrowseRequest = {
     /**
      * 用途说明：按媒体路径游标获取相册列表，支持向下、包含式锚点定位与向上反向取数。
      * 入参说明：
-     *   params (Object) - { last_path, anchor_path, before_path, limit, search, file_type, sort_by, order_asc }，不使用页码参数
+     *   params (Object) - { last_path, anchor_path, before_path, limit, search, file_type, sort_by, order_asc, person_id }，不使用页码参数
      *   onSuccess (Function) - 成功回调，参数为不包含 page 字段的游标分页结果对象。
      *   onError (Function) - 失败回调，参数为错误信息。
      * 返回值说明：无
@@ -74,6 +74,7 @@ const AlbumBrowseRequest = {
             sort_by: params.sort_by || 'album_time',
             order_asc: params.order_asc ? 'true' : 'false'
         });
+        if (params.person_id) query.set('person_id', String(params.person_id));
         Request.get(`/api/album/list?${query.toString()}`, {}, false)
             .then(res => {
                 if (res.status === 'success') onSuccess(res.data);
@@ -85,7 +86,7 @@ const AlbumBrowseRequest = {
     /**
      * 用途说明：获取相册年份、月份、日期或首字母轴及每组首条媒体路径。
      * 入参说明：
-     *   params (Object) - { level, year, month, search, file_type, sort_by, order_asc }。
+     *   params (Object) - { level, year, month, search, file_type, sort_by, order_asc, person_id }。
      *   onSuccess (Function) - 成功回调，参数为 { level, items } 轴结果对象。
      *   onError (Function) - 失败回调，参数为错误信息。
      * 返回值说明：无
@@ -100,6 +101,7 @@ const AlbumBrowseRequest = {
             sort_by: params.sort_by || 'album_time',
             order_asc: params.order_asc ? 'true' : 'false'
         });
+        if (params.person_id) query.set('person_id', String(params.person_id));
         Request.get(`/api/album/axis?${query.toString()}`, {}, false)
             .then(res => {
                 if (res.status === 'success') onSuccess(res.data);

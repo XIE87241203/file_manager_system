@@ -1,8 +1,10 @@
 import os
 import sqlite3
+from contextlib import nullcontext
 from typing import Optional, List, Tuple, Dict, Set
 
 from backend.db.db_constants import DBConstants
+from backend.db.db_manager import db_manager
 from backend.db.processor.base_db_processor import BaseDBProcessor
 from backend.db.search_query_helper import SearchQueryHelper
 from backend.model.db.file_index_db_model import FileIndexDBModel
@@ -19,57 +21,76 @@ class FileIndexProcessor(BaseDBProcessor):
     @staticmethod
     def batch_insert_data(data_list: List[FileIndexDBModel], conn: Optional[sqlite3.Connection] = None) -> int:
         """
-        用途说明：批量插入或更新文件索引。
+        用途说明：分批插入或更新文件索引；同路径内容 MD5 变化时，先在同一事务清理旧人脸特征、人物映射、处理状态和队列。
         入参说明：
             data_list (List[FileIndexDBModel]): 待插入的文件对象列表。
-            conn (Optional[sqlite3.Connection]): 数据库连接对象。
-        返回值说明：返回插入或更新成功的记录条数。
+            conn (Optional[sqlite3.Connection]): 可选的外部事务连接；为 None 时创建独立写事务。
+        返回值说明：int - 插入或更新成功的记录条数。
         """
         if not data_list:
             return 0
-        
-        data: List[tuple] = []
-        for f in data_list:
-            data.append((
-                f.file_path,
-                f.file_name,
-                f.file_md5,
-                f.file_size,
-                f.file_type,
-                f.video_duration,
-                f.video_codec,
-                f.thumbnail_path,
-                f.recycle_bin_time,
-                f.scan_time,
-                f.file_mtime,
-                f.file_exif_time,
-                f.file_location,
-                f.media_width,
-                f.media_height
-            ))
-        
+
+        file_index: type = DBConstants.FileIndex
         query: str = f'''
-            INSERT OR REPLACE INTO {DBConstants.FileIndex.TABLE_NAME} (
-                {DBConstants.FileIndex.COL_FILE_PATH},
-                {DBConstants.FileIndex.COL_FILE_NAME},
-                {DBConstants.FileIndex.COL_FILE_MD5},
-                {DBConstants.FileIndex.COL_FILE_SIZE},
-                {DBConstants.FileIndex.COL_FILE_TYPE},
-                {DBConstants.FileIndex.COL_VIDEO_DURATION},
-                {DBConstants.FileIndex.COL_VIDEO_CODEC},
-                {DBConstants.FileIndex.COL_THUMBNAIL_PATH},
-                {DBConstants.FileIndex.COL_RECYCLE_BIN_TIME},
-                {DBConstants.FileIndex.COL_SCAN_TIME},
-                {DBConstants.FileIndex.COL_FILE_MTIME},
-                {DBConstants.FileIndex.COL_FILE_EXIF_TIME},
-                {DBConstants.FileIndex.COL_FILE_LOCATION},
-                {DBConstants.FileIndex.COL_MEDIA_WIDTH},
-                {DBConstants.FileIndex.COL_MEDIA_HEIGHT}
+            INSERT OR REPLACE INTO {file_index.TABLE_NAME} (
+                {file_index.COL_FILE_PATH},
+                {file_index.COL_FILE_NAME},
+                {file_index.COL_FILE_MD5},
+                {file_index.COL_FILE_SIZE},
+                {file_index.COL_FILE_TYPE},
+                {file_index.COL_VIDEO_DURATION},
+                {file_index.COL_VIDEO_CODEC},
+                {file_index.COL_THUMBNAIL_PATH},
+                {file_index.COL_RECYCLE_BIN_TIME},
+                {file_index.COL_SCAN_TIME},
+                {file_index.COL_FILE_MTIME},
+                {file_index.COL_FILE_EXIF_TIME},
+                {file_index.COL_FILE_LOCATION},
+                {file_index.COL_MEDIA_WIDTH},
+                {file_index.COL_MEDIA_HEIGHT}
             )
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         '''
-
-        return BaseDBProcessor._execute_batch(query, data, conn=conn)
+        affected: int = 0
+        batch_size: int = 500
+        with (db_manager.transaction() if conn is None else nullcontext(conn)) as tx:
+            if conn is None:
+                tx.execute('BEGIN IMMEDIATE')
+            for start in range(0, len(data_list), batch_size):
+                batch: List[FileIndexDBModel] = data_list[start:start + batch_size]
+                paths: List[str] = [item.file_path for item in batch if item.file_path]
+                old_md5: dict[str, str] = {}
+                if paths:
+                    placeholders: str = ','.join('?' for _ in paths)
+                    rows: List[dict] = BaseDBProcessor._execute(
+                        f"SELECT {file_index.COL_FILE_PATH}, {file_index.COL_FILE_MD5} "
+                        f"FROM {file_index.TABLE_NAME} WHERE {file_index.COL_FILE_PATH} IN ({placeholders})",
+                        tuple(paths), is_query=True, conn=tx
+                    )
+                    old_md5 = {
+                        str(row[file_index.COL_FILE_PATH]): str(row[file_index.COL_FILE_MD5] or '')
+                        for row in rows
+                    }
+                changed_paths: List[str] = [
+                    item.file_path for item in batch
+                    if item.file_path in old_md5 and old_md5[item.file_path] != (item.file_md5 or '')
+                ]
+                if changed_paths:
+                    # 延迟导入避免数据库处理器模块初始化时形成循环依赖。
+                    from backend.db.processor.face_data_processor import FaceDataProcessor
+                    FaceDataProcessor.delete_by_paths(changed_paths, conn=tx)
+                data: List[tuple] = [
+                    (
+                        item.file_path, item.file_name, item.file_md5, item.file_size,
+                        item.file_type, item.video_duration, item.video_codec,
+                        item.thumbnail_path, item.recycle_bin_time, item.scan_time,
+                        item.file_mtime, item.file_exif_time, item.file_location,
+                        item.media_width, item.media_height
+                    )
+                    for item in batch
+                ]
+                affected += BaseDBProcessor._execute_batch(query, data, conn=tx)
+        return affected
 
     @staticmethod
     def delete_by_path(file_path: str, conn: Optional[sqlite3.Connection] = None) -> bool:
@@ -251,6 +272,27 @@ class FileIndexProcessor(BaseDBProcessor):
         if result:
             return FileIndexDBModel(**result)
         return None
+
+    @staticmethod
+    def get_file_index_by_md5(file_md5: str, conn: Optional[sqlite3.Connection] = None) -> Optional[FileIndexDBModel]:
+        """
+        用途说明：根据文件 MD5 获取一条未移入回收站的有效索引，供旧缩略图自动重建时定位源文件。
+        入参说明：
+            file_md5 (str): 文件 MD5 哈希值。
+            conn (Optional[sqlite3.Connection]): 可选的数据库连接对象。
+        返回值说明：Optional[FileIndexDBModel] - 匹配的有效索引；不存在时返回 None。
+        """
+        file_index: type = DBConstants.FileIndex
+        query: str = (
+            f"SELECT * FROM {file_index.TABLE_NAME} "
+            f"WHERE {file_index.COL_FILE_MD5} = ? "
+            f"AND ({file_index.COL_RECYCLE_BIN_TIME} IS NULL OR {file_index.COL_RECYCLE_BIN_TIME} = '') "
+            f"ORDER BY {file_index.COL_ID} ASC LIMIT 1"
+        )
+        result: Optional[dict] = BaseDBProcessor._execute(
+            query, (file_md5,), is_query=True, fetch_one=True, conn=conn
+        )
+        return FileIndexDBModel(**result) if result else None
 
     @staticmethod
     def get_file_indexes_by_paths(file_paths: List[str], conn: Optional[sqlite3.Connection] = None,
@@ -445,7 +487,8 @@ class FileIndexProcessor(BaseDBProcessor):
     def get_album_paged_list(limit: int, sort_by: str, order: bool,
                              search_query: str, file_types: List[str],
                              last_path: str = '', anchor_path: str = '',
-                             before_path: str = '') -> CursorPaginationResult[FileIndexDBModel]:
+                             before_path: str = '',
+                             person_id: Optional[int] = None) -> CursorPaginationResult[FileIndexDBModel]:
         """
         用途说明：按媒体路径游标或锚点查询相册数据，排除回收站文件并按文件名搜索；
                    支持相册时间、文件名首字母与文件大小三种全局排序，不使用页码。
@@ -458,6 +501,7 @@ class FileIndexProcessor(BaseDBProcessor):
             last_path (str): 向下游标路径，空字符串表示首批数据。
             anchor_path (str): 定位锚点路径，从该媒体开始包含式取数。
             before_path (str): 向上锚点路径，取该媒体之前最近一批数据。
+            person_id (Optional[int]): 可选人物 ID，通过 EXISTS 过滤且不重复返回多脸照片。
         返回值说明：CursorPaginationResult[FileIndexDBModel] - 不包含页码的游标分页结果对象。
         """
         table_name: str = DBConstants.FileIndex.TABLE_NAME
@@ -506,6 +550,22 @@ class FileIndexProcessor(BaseDBProcessor):
             placeholders: str = ','.join(['?'] * len(valid_types))
             where_sql += f" AND {DBConstants.FileIndex.COL_FILE_TYPE} IN ({placeholders})"
             query_params.extend(valid_types)
+        person_filter: str = ''
+        person_params: List[object] = []
+        if person_id is not None:
+            assignment: type = DBConstants.FacePersonAssignment
+            face: type = DBConstants.FaceEmbedding
+            people: type = DBConstants.FacePerson
+            person_filter = (
+                f" AND EXISTS (SELECT 1 FROM {assignment.TABLE_NAME} a "
+                f"INNER JOIN {face.TABLE_NAME} fe ON fe.{face.COL_ID} = a.{assignment.COL_FACE_ID} "
+                f"INNER JOIN {people.TABLE_NAME} p ON p.{people.COL_ID} = a.{assignment.COL_PERSON_ID} "
+                f"WHERE a.{assignment.COL_PERSON_ID} = ? AND fe.{face.COL_FILE_PATH} = {table_name}.{col_path} "
+                f"AND fe.{face.COL_FILE_MD5} = {table_name}.{DBConstants.FileIndex.COL_FILE_MD5})"
+            )
+            person_params.append(person_id)
+            where_sql += person_filter
+            query_params.extend(person_params)
 
         count_query: str = f"SELECT COUNT(*) as total FROM {table_name} WHERE {where_sql}"
         total_res: Optional[dict] = BaseDBProcessor._execute(
@@ -523,10 +583,10 @@ class FileIndexProcessor(BaseDBProcessor):
             cursor_query: str = (
                 f"SELECT {primary_expression} AS cursor_primary, "
                 f"{col_name} AS cursor_name, {col_id} AS cursor_id "
-                f"FROM {table_name} WHERE {col_path} = ?"
+                f"FROM {table_name} WHERE {col_path} = ?{person_filter}"
             )
             cursor_row: Optional[dict] = BaseDBProcessor._execute(
-                cursor_query, (cursor_path,), is_query=True, fetch_one=True
+                cursor_query, (cursor_path, *person_params), is_query=True, fetch_one=True
             )
             if not cursor_row:
                 return CursorPaginationResult(
@@ -585,7 +645,8 @@ class FileIndexProcessor(BaseDBProcessor):
     @staticmethod
     def get_album_axis(level: str, sort_by: str, order: bool,
                        search_query: str, file_types: List[str],
-                       year: str = '', month: int = 0) -> List[AlbumAxisItemDBModel]:
+                       year: str = '', month: int = 0,
+                       person_id: Optional[int] = None) -> List[AlbumAxisItemDBModel]:
         """
         用途说明：聚合相册年份、月份、日期或文件名首字母轴，并返回每组首条媒体路径。
         入参说明：
@@ -596,6 +657,7 @@ class FileIndexProcessor(BaseDBProcessor):
             file_types (List[str]): 需要包含的媒体类型。
             year (str): 月份轴或日期轴所属年份。
             month (int): 日期轴所属月份。
+            person_id (Optional[int]): 可选人物 ID，通过 EXISTS 过滤且不重复聚合多脸照片。
         返回值说明：List[AlbumAxisItemDBModel] - 轴分组、首条路径和媒体数量。
         """
         table_name: str = DBConstants.FileIndex.TABLE_NAME
@@ -613,6 +675,18 @@ class FileIndexProcessor(BaseDBProcessor):
             placeholders: str = ','.join(['?'] * len(valid_types))
             where_sql += f" AND {DBConstants.FileIndex.COL_FILE_TYPE} IN ({placeholders})"
             query_params.extend(valid_types)
+        if person_id is not None:
+            assignment: type = DBConstants.FacePersonAssignment
+            face: type = DBConstants.FaceEmbedding
+            people: type = DBConstants.FacePerson
+            where_sql += (
+                f" AND EXISTS (SELECT 1 FROM {assignment.TABLE_NAME} a "
+                f"INNER JOIN {face.TABLE_NAME} fe ON fe.{face.COL_ID} = a.{assignment.COL_FACE_ID} "
+                f"INNER JOIN {people.TABLE_NAME} p ON p.{people.COL_ID} = a.{assignment.COL_PERSON_ID} "
+                f"WHERE a.{assignment.COL_PERSON_ID} = ? AND fe.{face.COL_FILE_PATH} = {table_name}.{col_path} "
+                f"AND fe.{face.COL_FILE_MD5} = {table_name}.{DBConstants.FileIndex.COL_FILE_MD5})"
+            )
+            query_params.append(person_id)
 
         valid_time_sql: str = (
             f"(length(COALESCE({time_expression}, '')) >= 10 "

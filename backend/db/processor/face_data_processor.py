@@ -4,11 +4,14 @@ from typing import List, Optional, Tuple
 
 from backend.common.i18n_utils import t
 from backend.common.log_utils import LogUtils
+from backend.album.face_people_service import FacePeopleService
 from backend.common.file_type_enum import FileType
 from backend.db.db_constants import DBConstants
 from backend.db.db_manager import db_manager
 from backend.db.processor.base_db_processor import BaseDBProcessor
+from backend.db.processor.face_people_processor import FacePeopleProcessor
 from backend.model.db.face_embedding_db_model import FaceEmbeddingDBModel
+from backend.model.db.face_person_assignment_db_model import FacePersonAssignmentDBModel
 from backend.model.db.face_file_index_state_db_model import FaceFileIndexStateDBModel
 from backend.model.db.face_queue_item_db_model import FaceQueueItemDBModel
 from backend.model.db.file_index_db_model import FileIndexDBModel
@@ -19,7 +22,7 @@ from backend.model.file_move_info import FileMoveInfo
 class FaceDataProcessor:
     """
     用途说明：人脸索引数据处理器，统一维护图片处理状态、多人脸特征和增量查询。
-    关联方式：使用 file_path 而非文件索引主键，避免 INSERT OR REPLACE 重建索引后人脸数据失联。
+    关联方式：使用 file_path 关联文件索引；同路径 MD5 变化时由索引更新流程先清理旧数据，避免新内容继承旧人脸。
     """
 
     @staticmethod
@@ -287,6 +290,7 @@ class FaceDataProcessor:
                 (SELECT COUNT(*) FROM {face.TABLE_NAME} fe
                  INNER JOIN {file_index.TABLE_NAME} ff
                    ON ff.{file_index.COL_FILE_PATH} = fe.{face.COL_FILE_PATH}
+                   AND ff.{file_index.COL_FILE_MD5} = fe.{face.COL_FILE_MD5}
                  WHERE {file_index.active_condition('ff')}) AS faces
         """
         row: Optional[dict] = BaseDBProcessor._execute(
@@ -320,10 +324,20 @@ class FaceDataProcessor:
         """
         try:
             with db_manager.transaction() as conn:
+                manual_faces: List[FaceEmbeddingDBModel] = FacePeopleProcessor.get_manual_faces_by_path(
+                    file_info.file_path, conn=conn
+                )
+                manual_samples: List[tuple[int, FaceEmbeddingDBModel]] = []
+                for manual_face in manual_faces:
+                    assignment: Optional[FacePersonAssignmentDBModel] = FacePeopleProcessor.get_assignment(
+                        int(manual_face.id or 0), conn=conn
+                    )
+                    if assignment is not None:
+                        manual_samples.append((assignment.person_id, manual_face))
                 if not FaceDataProcessor.delete_by_path(file_info.file_path, conn=conn, remove_queue=False):
                     raise RuntimeError(t('face_data_save_failed'))
                 if faces:
-                    face = DBConstants.FaceEmbedding
+                    face: type = DBConstants.FaceEmbedding
                     query: str = f"""
                         INSERT INTO {face.TABLE_NAME} (
                             {face.COL_FILE_PATH}, {face.COL_FILE_MD5}, {face.COL_FACE_INDEX},
@@ -341,8 +355,11 @@ class FaceDataProcessor:
                         for item in faces
                     ]
                     BaseDBProcessor._execute_batch(query, data, conn=conn)
+                    FacePeopleService.assign_saved_faces(
+                        file_info.file_path, manual_samples, conn=conn
+                    )
 
-                state = DBConstants.FaceIndexState
+                state: type = DBConstants.FaceIndexState
                 state_query: str = f"""
                     INSERT INTO {state.TABLE_NAME} (
                         {state.COL_FILE_PATH}, {state.COL_FILE_MD5}, {state.COL_PIPELINE_VERSION},
@@ -389,12 +406,12 @@ class FaceDataProcessor:
     def delete_by_paths(file_paths: List[str], conn: Optional[sqlite3.Connection] = None,
                         remove_queue: bool = True) -> int:
         """
-        用途说明：批量删除人脸特征、处理状态及待识别队列，供文件生命周期事务统一调用。
+        用途说明：批量删除人脸特征、人物归属、处理状态及待识别队列，并维护人物统计，供文件生命周期事务统一调用。
         入参说明：
             file_paths (List[str]): 待清理的文件完整路径列表。
             conn (Optional[sqlite3.Connection]): 可选的外部事务连接。
             remove_queue (bool): 是否同步移除待识别队列项。
-        返回值说明：int - 三张人脸相关表中实际删除的记录数。
+        返回值说明：int - 人脸相关表及人物映射中实际删除的记录数。
         """
         if not file_paths:
             return 0
@@ -411,6 +428,7 @@ class FaceDataProcessor:
         affected_rows: int = 0
         batch_size: int = 500
         with (db_manager.transaction() if conn is None else nullcontext(conn)) as tx:
+            affected_rows += FacePeopleProcessor.delete_assignments_by_paths(file_paths, conn=tx)
             for start in range(0, len(file_paths), batch_size):
                 batch: List[str] = file_paths[start:start + batch_size]
                 placeholders: str = ','.join('?' for _ in batch)
@@ -425,7 +443,7 @@ class FaceDataProcessor:
     @staticmethod
     def update_file_paths(changes: List[FileMoveInfo], conn: Optional[sqlite3.Connection] = None) -> int:
         """
-        用途说明：批量迁移人脸特征、处理状态和队列路径，文件内容未变时无需重新识别人脸。
+        用途说明：批量迁移人脸特征、处理状态和队列路径，人脸 ID 与人物归属保持不变，文件内容未变时无需重新识别人脸。
         入参说明：changes (List[FileMoveInfo]) - 文件路径变更列表；conn (Optional[sqlite3.Connection]) - 外部事务连接。
         返回值说明：int - 实际更新的人脸相关记录数。
         """
@@ -473,6 +491,7 @@ class FaceDataProcessor:
                     f"WHERE f.{file_index.COL_FILE_PATH} = {face.TABLE_NAME}.{face.COL_FILE_PATH})",
                     conn=tx
                 )
+                FacePeopleProcessor.cleanup_orphan_assignments(conn=tx)
                 BaseDBProcessor._execute(
                     f"DELETE FROM {state.TABLE_NAME} WHERE NOT EXISTS ("
                     f"SELECT 1 FROM {file_index.TABLE_NAME} f "
@@ -493,15 +512,16 @@ class FaceDataProcessor:
     @staticmethod
     def clear_all_data(conn: Optional[sqlite3.Connection] = None) -> bool:
         """
-        用途说明：清空当前仓库的人脸特征、图片处理状态和待识别队列，使下次开始可以重新识别。
+        用途说明：清空当前仓库的人脸特征、人物归属、人物、图片处理状态和待识别队列，使下次开始可以重新识别。
         入参说明：conn (Optional[sqlite3.Connection]) - 可选的外部事务连接。
-        返回值说明：bool - 三张人脸队列表是否清空成功。
+        返回值说明：bool - 人脸队列表、人物映射和人物表是否清空成功。
         """
         try:
             with (db_manager.transaction() if conn is None else nullcontext(conn)) as tx:
                 face = DBConstants.FaceEmbedding
                 state = DBConstants.FaceIndexState
                 queue = DBConstants.FaceRecognitionQueue
+                FacePeopleProcessor.clear_all(conn=tx)
                 BaseDBProcessor._execute(f"DELETE FROM {face.TABLE_NAME}", conn=tx)
                 BaseDBProcessor._execute(f"DELETE FROM {state.TABLE_NAME}", conn=tx)
                 BaseDBProcessor._execute(f"DELETE FROM {queue.TABLE_NAME}", conn=tx)

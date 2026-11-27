@@ -13,13 +13,16 @@ from backend.common.response import success_response, error_response
 from backend.common.timezone_utils import TimezoneUtils
 from backend.common.utils import Utils
 from backend.db.db_constants import DBConstants
+from backend.db.db_operations import DBOperations
 from backend.file_repository.duplicate_check.duplicate_service import DuplicateService
 from backend.file_repository.file_service import FileService
 from backend.file_repository.recycle_bin_service import RecycleBinService
 from backend.file_repository.scan_service import ScanService, ScanMode
+from backend.file_repository.thumbnail.thumbnail_generator import ThumbnailGenerator
 from backend.file_repository.thumbnail.thumbnail_path_utils import ThumbnailPathUtils
 from backend.file_repository.thumbnail.thumbnail_service import ThumbnailService
 from backend.model.thumbnail_result import ThumbnailResult
+from backend.model.db.file_index_db_model import FileIndexDBModel
 from backend.user.user_service import userService
 
 # 创建文件仓库模块的蓝图
@@ -421,6 +424,11 @@ def get_thumbnail_sync_progress():
 @file_repo_bp.route('/thumbnail/view', methods=['GET'])
 @token_required
 def view_thumbnail():
+    """
+    用途说明：返回缩略图文件流；发现修复前的旧缓存时，按 MD5 定位源文件并自动重建后再返回。
+    入参说明（Query）：path (str) - 缩略图文件绝对路径；token (str) - 登录凭证；repo_id (int) - 仓库 ID。
+    返回值说明：JPEG 文件流；路径非法返回 403，文件不存在返回 404。
+    """
     path: str = request.args.get('path')
     if not path:
         return error_response(t('params_missing'), 400)
@@ -432,6 +440,15 @@ def view_thumbnail():
 
     if not os.path.exists(requested_path):
         return error_response(t('file_not_found'), 404)
+
+    # 修复前的旧缩略图未携带格式标记；访问时按 MD5 找到源文件并自动重建
+    if not ThumbnailGenerator.is_current_thumbnail(requested_path):
+        file_md5: str = os.path.splitext(os.path.basename(requested_path))[0]
+        file_info: Optional[FileIndexDBModel] = DBOperations.get_file_by_md5(file_md5)
+        if file_info and os.path.isfile(file_info.file_path):
+            result: ThumbnailResult = ThumbnailService.ensure_thumbnail(file_info.file_path)
+            if result.thumbnail_path and os.path.exists(result.thumbnail_path):
+                requested_path = result.thumbnail_path
 
     return send_file(requested_path, mimetype='image/jpeg')
 

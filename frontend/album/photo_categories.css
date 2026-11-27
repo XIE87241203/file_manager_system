@@ -1,0 +1,288 @@
+/**
+ * 用途说明：照片分类页样式，定义分类目录、人物卡片、加载状态与移动端布局。
+ * 规范：仅使用 class 绑定样式，禁止内联样式。
+ */
+
+.photo-categories-body {
+    min-height: 0;
+}
+
+.photo-categories-main {
+    display: block;
+    padding: 24px;
+    overflow-y: auto;
+}
+
+.photo-categories-container {
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.photo-category-section-title {
+    margin: 0 0 16px;
+    color: var(--color-text-primary);
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.photo-category-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+}
+
+.photo-category-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    width: 100%;
+    min-height: 112px;
+    padding: 20px;
+    border: 1px solid var(--color-border-muted);
+    border-radius: 12px;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    text-align: left;
+    cursor: pointer;
+    box-shadow: 0 2px 8px var(--alpha-black-08);
+    transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+}
+
+.photo-category-card:hover {
+    border-color: var(--color-primary);
+    box-shadow: 0 6px 18px var(--alpha-primary-18);
+    transform: translateY(-2px);
+}
+
+.photo-category-card:focus-visible,
+.photo-people-back:focus-visible,
+.photo-person-card:focus-visible,
+.photo-person-name:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 3px;
+}
+
+.photo-category-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 56px;
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    font-size: 30px;
+}
+
+.photo-category-copy {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+
+.photo-category-name {
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.photo-category-description {
+    color: var(--color-text-muted);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.photo-category-count {
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.photo-category-arrow {
+    color: var(--color-text-disabled);
+    font-size: 20px;
+}
+
+.photo-people-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.photo-people-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-primary);
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.photo-people-total {
+    color: var(--color-text-secondary);
+    font-size: 13px;
+}
+
+.photo-people-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 16px;
+}
+
+.photo-person-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--color-border-muted);
+    border-radius: 12px;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    text-align: left;
+    cursor: pointer;
+    box-shadow: 0 2px 8px var(--alpha-black-08);
+    transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+}
+
+.photo-person-card:hover {
+    border-color: var(--color-primary);
+    box-shadow: 0 6px 18px var(--alpha-primary-18);
+    transform: translateY(-2px);
+}
+
+.photo-person-avatar-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
+    background: var(--color-surface-muted);
+}
+
+.photo-person-avatar {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.photo-person-avatar-fallback {
+    color: var(--color-text-disabled);
+    font-size: 48px;
+}
+
+.photo-person-info {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    padding: 14px;
+    box-sizing: border-box;
+}
+
+.photo-person-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.photo-person-name {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: transparent;
+    color: var(--color-text-primary);
+    font-size: 16px;
+    font-weight: 600;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: text;
+}
+
+.photo-person-name:hover {
+    color: var(--color-primary);
+}
+
+.photo-person-rename-icon {
+    color: var(--color-text-muted);
+    font-size: 14px;
+}
+
+.photo-person-stats {
+    color: var(--color-text-muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.photo-people-status {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 160px;
+    color: var(--color-text-muted);
+    text-align: center;
+}
+
+.photo-people-error {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    min-height: 120px;
+    color: var(--color-danger-bootstrap);
+    text-align: center;
+}
+
+.photo-people-load-more {
+    display: flex;
+    justify-content: center;
+    padding: 24px 0 8px;
+}
+
+@media (max-width: 600px) {
+    .photo-categories-main {
+        padding: 16px;
+    }
+
+    .photo-category-grid,
+    .photo-people-grid {
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 12px;
+    }
+
+    .photo-category-card {
+        min-height: 96px;
+        padding: 14px;
+    }
+
+    .photo-category-icon {
+        flex-basis: 44px;
+        width: 44px;
+        height: 44px;
+        font-size: 24px;
+    }
+
+    .photo-category-count,
+    .photo-category-arrow {
+        display: none;
+    }
+}

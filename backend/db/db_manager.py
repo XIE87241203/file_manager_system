@@ -525,15 +525,17 @@ class DBManager:
     @staticmethod
     def _create_face_tables(cursor: sqlite3.Cursor) -> None:
         """
-        用途说明：创建人脸处理状态与多人脸特征表，供新库初始化和旧库迁移共用。
+        用途说明：创建人脸处理状态、多人脸特征、人物及人脸归属表，供新库初始化和旧库迁移共用。
         入参说明：cursor (sqlite3.Cursor) - 数据库游标。
         返回值说明：无
         """
         from backend.db.db_constants import DBConstants
-        state = DBConstants.FaceIndexState
-        face = DBConstants.FaceEmbedding
-        queue = DBConstants.FaceRecognitionQueue
-        file_index = DBConstants.FileIndex
+        state: type = DBConstants.FaceIndexState
+        face: type = DBConstants.FaceEmbedding
+        queue: type = DBConstants.FaceRecognitionQueue
+        file_index: type = DBConstants.FileIndex
+        people: type = DBConstants.FacePerson
+        assignment: type = DBConstants.FacePersonAssignment
 
         cursor.execute(f'''
             CREATE TABLE IF NOT EXISTS {queue.TABLE_NAME} (
@@ -583,6 +585,35 @@ class DBManager:
                 {file_index.COL_FILE_TYPE}, {file_index.COL_RECYCLE_BIN_TIME}, {file_index.COL_FILE_PATH}
             )
         ''')
+
+        # v27：人物聚类仅建立结构，不在启动迁移中扫描图片或补充分组。
+        cursor.execute(f'''
+            CREATE TABLE IF NOT EXISTS {people.TABLE_NAME} (
+                {people.COL_ID} INTEGER PRIMARY KEY AUTOINCREMENT,
+                {people.COL_NAME} TEXT,
+                {people.COL_CENTROID} BLOB,
+                {people.COL_SAMPLE_COUNT} INTEGER NOT NULL DEFAULT 0,
+                {people.COL_CREATED_AT} DATETIME DEFAULT CURRENT_TIMESTAMP,
+                {people.COL_UPDATED_AT} DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        cursor.execute(f'''
+            CREATE TABLE IF NOT EXISTS {assignment.TABLE_NAME} (
+                {assignment.COL_FACE_ID} INTEGER PRIMARY KEY,
+                {assignment.COL_PERSON_ID} INTEGER NOT NULL,
+                {assignment.COL_SCORE} REAL NOT NULL DEFAULT 0,
+                {assignment.COL_SOURCE} TEXT NOT NULL DEFAULT '{assignment.SOURCE_AUTO}',
+                {assignment.COL_ASSIGNED_AT} DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        cursor.execute(
+            f"CREATE INDEX IF NOT EXISTS idx_face_person_assignments_person_id "
+            f"ON {assignment.TABLE_NAME} ({assignment.COL_PERSON_ID})"
+        )
+        cursor.execute(
+            f"CREATE INDEX IF NOT EXISTS idx_face_person_assignments_face_id "
+            f"ON {assignment.TABLE_NAME} ({assignment.COL_FACE_ID})"
+        )
 
     @staticmethod
     def _backfill_file_names(cursor: sqlite3.Cursor, table_name: str) -> None:
@@ -988,6 +1019,15 @@ class DBManager:
                 LogUtils.info(t('db_migrate_v26_success'))
             except Exception as e:
                 LogUtils.error(t('db_migrate_v26_failed', error=str(e)))
+                raise e
+
+        if old_version < 27:
+            # 升级到版本 27：仅新增人物、人脸归属表和索引，不读取文件或执行聚类。
+            try:
+                DBManager._create_face_tables(cursor)
+                LogUtils.info(t('db_migrate_v27_success'))
+            except Exception as e:
+                LogUtils.error(t('db_migrate_v27_failed', error=str(e)))
                 raise e
 
     @staticmethod

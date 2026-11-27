@@ -134,7 +134,7 @@ class _FaceIndexAdapter(FileIndexLifecycleAdapter):
     @staticmethod
     def delete(file_paths: List[str], conn: sqlite3.Connection) -> FileIndexChangeResult:
         """
-        用途说明：永久删除时清理人脸特征、处理状态和队列。
+        用途说明：永久删除时清理人脸特征、人物归属、处理状态和队列，并维护人物质心和样本统计。
         入参说明：file_paths (List[str]) - 文件路径列表；conn (sqlite3.Connection) - 事务连接。
         返回值说明：FileIndexChangeResult - 人脸相关记录删除行数。
         """
@@ -144,7 +144,7 @@ class _FaceIndexAdapter(FileIndexLifecycleAdapter):
     @staticmethod
     def recycle(file_paths: List[str], conn: sqlite3.Connection) -> FileIndexChangeResult:
         """
-        用途说明：移入回收站时仅移除待识别队列，保留已有人脸特征和处理状态。
+        用途说明：移入回收站时仅移除待识别队列，保留已有人脸特征、人物归属和处理状态。
         入参说明：file_paths (List[str]) - 文件路径列表；conn (sqlite3.Connection) - 事务连接。
         返回值说明：FileIndexChangeResult - 队列删除行数。
         """

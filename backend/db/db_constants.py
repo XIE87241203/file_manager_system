@@ -3,7 +3,7 @@ class DBConstants:
     用途：数据库表名及列名常量类，统一管理所有数据库结构相关的硬编码字符串
     """
 
-    DB_VERSION: int = 26  # 当前数据库版本，升级至 26 以支持图片与视频分辨率
+    DB_VERSION: int = 27  # 当前数据库版本，升级至 27 以支持照片人物分类
 
     class VersionInfo:
         """用途：version_info 表相关的常量"""
@@ -198,6 +198,27 @@ class DBConstants:
         COL_EMBEDDING: str = 'embedding'
         COL_PIPELINE_VERSION: str = 'pipeline_version'
         COL_CREATED_AT: str = 'created_at'
+
+    class FacePerson:
+        """用途：人物聚类表相关的常量（人物名称、归一化质心和样本统计）。"""
+        TABLE_NAME: str = 'face_people'
+        COL_ID: str = 'id'
+        COL_NAME: str = 'name'
+        COL_CENTROID: str = 'centroid'
+        COL_SAMPLE_COUNT: str = 'sample_count'
+        COL_CREATED_AT: str = 'created_at'
+        COL_UPDATED_AT: str = 'updated_at'
+
+    class FacePersonAssignment:
+        """用途：人脸与人物映射表相关的常量（每人脸最多归属一个人物）。"""
+        TABLE_NAME: str = 'face_person_assignments'
+        COL_FACE_ID: str = 'face_id'
+        COL_PERSON_ID: str = 'person_id'
+        COL_SCORE: str = 'score'
+        COL_SOURCE: str = 'source'
+        COL_ASSIGNED_AT: str = 'assigned_at'
+        SOURCE_AUTO: str = 'auto'
+        SOURCE_MANUAL: str = 'manual'
 
     class Repository:
         """用途：repositories 主表相关的常量（多仓库元数据，存于独立主数据库）"""
