@@ -1,6 +1,36 @@
 {
   "entries": [
     {
+      "version": "1.1.6",
+      "date": "2026-12-04",
+      "highlights": [
+        {
+          "zh": "新增全局异常捕获：后台请求、主线程、普通线程、线程池任务和析构回调中的未处理异常都会写入系统日志，并自动合并短时间内重复出现的同类错误。",
+          "en": "Added global exception capture: unhandled errors in backend requests, the main thread, regular threads, thread-pool tasks, and finalizer callbacks are written to the system log, with duplicate errors within a short window merged automatically."
+        },
+        {
+          "zh": "前端页面增加运行时错误和未处理 Promise 异常上报，仅在登录后发送并限制上报频率；日志会自动隐藏 Token、密码等敏感内容。",
+          "en": "Frontend pages now report runtime errors and unhandled Promise rejections only after sign-in, with rate limiting. Logs automatically mask sensitive values such as tokens and passwords."
+        },
+        {
+          "zh": "启用原生崩溃堆栈记录，进程异常退出时会在 data/log/native_crash.log 留下 Python 调用栈，便于定位 Docker 中的原生崩溃。",
+          "en": "Enabled native crash stack logging. If the process aborts, Python stacks are written to data/log/native_crash.log to help diagnose native crashes in Docker."
+        },
+        {
+          "zh": "修正后台接口对 405、413 等 HTTP 错误的返回，保留正确的状态码，不再统一返回 500。",
+          "en": "Corrected backend HTTP error responses so 405, 413, and similar errors keep their proper status codes instead of returning 500."
+        },
+        {
+          "zh": "将 OpenCV 锁定到 4.13.0.92，修复 Docker 在视频解码等场景可能出现的 free(): invalid pointer 原生崩溃，同时避免 5.x 的 DNN 对量化模型返回空结果。",
+          "en": "Pinned OpenCV to 4.13.0.92 to fix native free(): invalid pointer crashes in Docker during video decoding and other scenarios, while avoiding empty DNN results for quantized models in 5.x."
+        }
+      ],
+      "rebuild_index_notice": {
+        "zh": "本次升级无需重建文件索引。要应用 OpenCV 修复，请重新构建并启动 Docker 镜像；仅更新代码或重启旧容器仍会使用旧依赖。",
+        "en": "No file index rebuild is required. To apply the OpenCV fix, rebuild and restart the Docker image; updating code or restarting an old container alone still uses the old dependency."
+      }
+    },
+    {
       "version": "1.1.5",
       "date": "2026-12-04",
       "highlights": [

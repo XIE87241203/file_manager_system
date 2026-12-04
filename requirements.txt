@@ -3,7 +3,8 @@ flask_cors
 imagehash
 numpy
 Pillow
-opencv-python-headless>=4.10.0,<6
+# 锁定 4.13：5.1 的 DNN 对量化模型返回空结果，且视频解码可能触发原生崩溃
+opencv-python-headless==4.13.0.92
 waitress
 schedule
 quickjs

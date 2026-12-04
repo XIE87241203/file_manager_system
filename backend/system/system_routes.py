@@ -4,6 +4,7 @@ from typing import Any, Tuple
 from flask import Blueprint, request
 
 from backend.auth.auth_middleware import token_required
+from backend.common.global_error_handler import GlobalErrorCapture
 from backend.common.i18n_utils import t
 from backend.common.response import error_response, success_response
 from backend.db.db_constants import DBConstants
@@ -30,6 +31,19 @@ def _can_view_changelog(username: str) -> bool:
         permission == DBConstants.UserRepositoryPermission.PERMISSION_ADMIN
         for permission in permissions.values()
     )
+
+
+def _read_client_error_text(value: Any, max_length: int) -> str:
+    """
+    用途说明：读取并裁剪前端异常上报字段，移除非字符串和超长内容。
+    入参说明：
+        value (Any): 请求 JSON 中的字段值。
+        max_length (int): 字段允许的最大字符数。
+    返回值说明：str: 安全的文本字段；非字符串返回空字符串。
+    """
+    if not isinstance(value, str):
+        return ''
+    return value[:max_length]
 
 
 @system_bp.route('/changelog', methods=['GET'])
@@ -125,3 +139,38 @@ def get_app_version():
     """
     app_version: str = GlobalConfig.APP_VERSION
     return success_response(t('sys_get_version_success'), data={"version": app_version}, log=False)
+
+
+@system_bp.route('/client-error', methods=['POST'])
+@token_required
+def report_client_error() -> Tuple[Any, int]:
+    """
+    用途说明：接收前端全局异常上报，脱敏裁剪后写入统一错误日志。
+    入参说明：JSON Body 字段 page、source、message、stack；用户名来自 Token。
+    返回值说明：Tuple[Any, int] - 统一 JSON 响应；格式错误、内容过大或频率过高时返回对应状态码。
+    """
+    if request.content_length is not None and request.content_length > GlobalErrorCapture.MAX_CLIENT_BODY_BYTES:
+        return error_response(t('sys_client_error_too_large'), 413, log=False)
+    data: Any = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return error_response(t('sys_client_error_invalid'), 400, log=False)
+    message: str = _read_client_error_text(
+        data.get('message'), GlobalErrorCapture.MAX_CLIENT_MESSAGE_LENGTH
+    )
+    if not message.strip():
+        return error_response(t('sys_client_error_invalid'), 400, log=False)
+    if not GlobalErrorCapture.allow_client_report(request.username):
+        return error_response(t('sys_client_error_rate_limited'), 429, log=False)
+    page: str = _read_client_error_text(
+        data.get('page'), GlobalErrorCapture.MAX_CLIENT_PAGE_LENGTH
+    )
+    source: str = _read_client_error_text(
+        data.get('source'), GlobalErrorCapture.MAX_CLIENT_SOURCE_LENGTH
+    )
+    stack: str = _read_client_error_text(
+        data.get('stack'), GlobalErrorCapture.MAX_CLIENT_STACK_LENGTH
+    )
+    GlobalErrorCapture.capture_client_error(
+        request.username, page, source, message, stack
+    )
+    return success_response(t('sys_client_error_received'), log=False)

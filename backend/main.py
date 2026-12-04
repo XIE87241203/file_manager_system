@@ -1,7 +1,6 @@
 import logging
 import os
 import sys
-import traceback
 from typing import Any, Optional, Tuple
 
 # 确保项目根目录在 sys.path 中
@@ -10,6 +9,7 @@ if project_root not in sys.path:
     sys.path.append(project_root)
 
 from backend.common.log_utils import LogUtils
+from backend.common.global_error_handler import GlobalErrorCapture
 from backend.db.db_manager import db_manager
 from backend.common.i18n_utils import I18nUtils, t
 from backend.setting.setting_service import settingService
@@ -22,8 +22,12 @@ I18nUtils.init(language=current_lang)
 # 2. 初始化日志
 LogUtils.init(level=logging.DEBUG)
 
+# 3. 安装全局异常捕获钩子，覆盖主线程、后台线程和原生崩溃
+GlobalErrorCapture.install()
+
 from flask import Flask, request, redirect
 from flask_cors import CORS
+from werkzeug.exceptions import HTTPException
 from waitress import serve
 from backend.auth.auth_manager import auth_manager
 from backend.auth.auth_middleware import get_request_token
@@ -54,6 +58,17 @@ app = Flask(__name__, static_folder=frontend_dir, static_url_path='')
 
 # 允许跨域
 CORS(app, resources={r"/api/*": {"origins": "*"}}, allow_headers=["Content-Type", "Authorization", "X-Repo-Id"])
+
+
+@app.before_request
+def prepare_error_context() -> None:
+    """
+    用途说明：为每个请求生成短请求 ID，便于请求日志与异常日志关联。
+    入参说明：无。
+    返回值说明：无。
+    """
+    GlobalErrorCapture.prepare_request()
+
 
 @app.before_request
 def inject_repo_context() -> None:
@@ -105,6 +120,10 @@ _CHANGELOG_PATHS: set[str] = {
     '/api/system/changelog',
     '/api/system/changelog/read',
 }
+# 前端异常上报只要求登录，不依赖当前仓库权限，避免普通成员无法上报页面错误。
+_GLOBAL_AUTH_ONLY_PATHS: set[str] = {
+    '/api/system/client-error',
+}
 
 
 @app.before_request
@@ -117,7 +136,7 @@ def enforce_repo_permissions() -> Optional[Tuple[Any, int]]:
     path: str = request.path
     is_repo_scoped: bool = path.startswith(_REPO_SCOPED_PREFIXES)
     is_member_restricted_global: bool = path.startswith(('/api/setting/', '/api/system/'))
-    if path in _CHANGELOG_PATHS:
+    if path in _CHANGELOG_PATHS or path in _GLOBAL_AUTH_ONLY_PATHS:
         return None
     if not path.startswith('/api/') or not (is_repo_scoped or is_member_restricted_global):
         return None
@@ -182,6 +201,11 @@ def log_request_info() -> None:
     if request.path.startswith('/api'):
         token = request.headers.get('Authorization')
         data = ""
+        # 前端异常上报内容由 GlobalErrorCapture 裁剪后记录，避免原始堆栈在请求日志中重复出现。
+        if request.path == '/api/system/client-error':
+            LogUtils.api(t('log_api_request', method=request.method, path=request.path,
+                           token=_mask_token(token), data=''))
+            return
         if request.is_json:
             data = request.get_json(silent=True)
             if not token and data:
@@ -215,19 +239,35 @@ def page_not_found(e: Any) -> Any:
         return error_response(t('api_not_found'), 404)
     return "404 Not Found", 404
 
+
+@app.errorhandler(HTTPException)
+def handle_http_exception(e: HTTPException) -> Any:
+    """
+    用途说明：保留 405、413 等 HTTP 异常的真实状态码，API 请求返回统一 JSON。
+    入参说明：e (HTTPException) - Flask/Werkzeug 抛出的 HTTP 异常。
+    返回值说明：Any - API 请求返回统一错误响应，其他请求返回原始 HTTP 响应。
+    """
+    status_code: int = int(e.code or 500)
+    if request.path.startswith('/api'):
+        if status_code >= 500:
+            GlobalErrorCapture.capture_request_exception(e)
+        return error_response(
+            t('sys_http_exception', code=status_code, message=e.description or ''),
+            status_code,
+            log=False
+        )
+    return e.get_response()
+
+
 @app.errorhandler(Exception)
 def handle_global_exception(e: Exception) -> Tuple[Any, int]:
     """
-    用途：【API层统一捕获】拦截所有未处理的异常，记录堆栈日志并返回 500
-    入参说明：e (Exception): 异常对象
-    返回值说明：Response: 统一格式的错误响应
+    用途说明：拦截所有未处理的业务异常，记录完整堆栈并返回 500。
+    入参说明：e (Exception) - 未被业务代码捕获的异常对象。
+    返回值说明：Tuple[Any, int] - 统一格式的错误响应和 500 状态码。
     """
-    # 1. 记录详细的错误堆栈到日志文件，方便排查
-    error_stack: str = traceback.format_exc()
-    LogUtils.error(t('sys_unhandled_exception', path=request.path, stack=error_stack))
-    
-    # 2. 返回标准错误格式
-    return error_response(t('internal_error', error=str(e)), 500)
+    GlobalErrorCapture.capture_request_exception(e)
+    return error_response(t('internal_error', error=str(e)), 500, log=False)
 
 # 注册蓝图
 app.register_blueprint(auth_bp, url_prefix='/api')

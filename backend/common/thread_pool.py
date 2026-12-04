@@ -1,7 +1,10 @@
 import os
 import contextvars
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, Callable
+from typing import Any, Callable, Optional
+
+from backend.common.global_error_handler import GlobalErrorCapture
+from backend.common.repo_context import get_current_repo_id
 
 class ThreadPoolManager:
     """
@@ -39,7 +42,26 @@ class ThreadPoolManager:
         manager = ThreadPoolManager()
         # 复制当前上下文（含仓库 ID），使后台任务继承提交者的仓库上下文
         ctx = contextvars.copy_context()
-        return manager._executor.submit(ctx.run, fn, *args, **kwargs)
+        module_name: str = str(getattr(fn, '__module__', '') or '')
+        callable_name: str = str(
+            getattr(fn, '__qualname__', '') or getattr(fn, '__name__', '') or 'task'
+        )
+        task_name: str = f'{module_name}.{callable_name}'
+        repo_id: Optional[int] = get_current_repo_id()
+
+        def guarded_callable() -> Any:
+            """
+            用途说明：包住实际后台任务，捕获未处理异常并写入统一日志后原样抛出。
+            入参说明：无；使用提交时捕获的函数、参数、任务名和仓库 ID。
+            返回值说明：Any - 原任务返回值；异常时保持原异常向上抛出。
+            """
+            try:
+                return fn(*args, **kwargs)
+            except BaseException as error:
+                GlobalErrorCapture.capture_async_task_exception(error, task_name, repo_id)
+                raise
+
+        return manager._executor.submit(ctx.run, guarded_callable)
 
     @staticmethod
     def shutdown(wait: bool = True) -> None:
