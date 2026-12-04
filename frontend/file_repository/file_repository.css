@@ -203,6 +203,17 @@
     height: 14px;
 }
 
+/* 文件名是图片/视频缩略图浮窗的唯一悬停入口 */
+.file-name-text {
+    border-bottom: 1px dashed transparent;
+    transition: color 0.2s, border-color 0.2s;
+}
+
+.file-name-text:hover {
+    color: var(--color-primary);
+    border-bottom-color: var(--color-primary);
+}
+
 /* 11. 批量删除按钮图标化样式 */
 .btn-delete-icon {
     width: 40px;

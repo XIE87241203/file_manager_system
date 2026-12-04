@@ -47,7 +47,7 @@
     color: var(--color-primary);
 }
 
-/* 设置操作按钮：保存、生成与清理统一宽度、尺寸并居中显示 */
+/* 缩略图管理操作按钮：生成、清理与清空统一宽度、尺寸并居中显示 */
 .album-setting-action-btn {
     display: flex;
     width: 200px;
@@ -212,6 +212,25 @@
     color: var(--color-text-tertiary);
     font-size: 0.82rem;
     line-height: 1.45;
+}
+
+/* 人物相似度配置：限制输入宽度，提示文案独立换行并保持主题样式 */
+.album-face-threshold-row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    margin-bottom: 14px;
+}
+
+.album-face-threshold-input {
+    width: 140px;
+    max-width: 100%;
+}
+
+.album-face-threshold-input:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 /* 人脸识别状态与操作区 */

@@ -46,13 +46,17 @@ def update_setting():
     if not data:
         return error_response(t('request_data_empty'))
 
-    # 缩略图尺寸现为全系统相册配置，禁止仓库成员通过通用设置接口绕过相册页的仓库管理员校验。
+    # 缩略图尺寸和人物相似度均为全局相册配置，禁止成员通过通用设置接口绕过页面权限校验。
     album_section = data.get('album')
-    if isinstance(album_section, dict) and 'thumbnail_size' in album_section:
+    if isinstance(album_section, dict):
         repo_id: int = get_current_repo_id()
-        if userService.get_repo_permission(request.username, repo_id) \
+        if 'thumbnail_size' in album_section \
+                and userService.get_repo_permission(request.username, repo_id) \
                 != DBConstants.UserRepositoryPermission.PERMISSION_ADMIN:
             return error_response(t('user_repo_admin_required'), 403)
+        if 'face_similarity_threshold' in album_section \
+                and not userService.is_admin(request.username):
+            return error_response(t('user_admin_required'), 403)
 
     LogUtils.info(t('config_update_log', user=request.username))
 

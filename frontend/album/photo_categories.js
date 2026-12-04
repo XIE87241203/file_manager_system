@@ -1,5 +1,5 @@
 /**
- * 用途说明：照片分类页面逻辑，负责分类目录与人物目录切换、人物游标分页、头像展示、人物重命名与人物相册跳转。
+ * 用途说明：照片分类页面逻辑，负责分类目录与人物目录切换、猫与未检出目录跳转、人物游标分页、头像展示、人物重命名与人物相册跳转。
  * 模块划分：State（状态）、API（接口封装）、UIController（DOM 与渲染）、App（入口与事件绑定）。
  */
 
@@ -14,7 +14,8 @@ const State = {
     loadFailed: false,
     retryReset: true,
     requestToken: 0,
-    repoPermission: ''
+    repoPermission: '',
+    categoryCounts: null
 };
 
 // --- API 封装 ---
@@ -26,6 +27,15 @@ const API = {
      */
     getCurrentUser(onSuccess, onError) {
         PhotoCategoriesRequest.getCurrentUser(onSuccess, onError);
+    },
+
+    /**
+     * 用途说明：获取照片分类页面三个入口的有效照片数量。
+     * 入参说明：onSuccess (Function) - 成功回调；onError (Function) - 失败回调。
+     * 返回值说明：无
+     */
+    getCategoryCounts(onSuccess, onError) {
+        PhotoCategoriesRequest.getCategoryCounts(onSuccess, onError);
     },
 
     /**
@@ -65,7 +75,11 @@ const UIController = {
             peopleSection: document.getElementById('photo-people-directory'),
             categoryTitle: document.getElementById('photo-category-title'),
             peopleCard: document.getElementById('photo-category-people'),
+            catCard: document.getElementById('photo-category-cat'),
+            undetectedCard: document.getElementById('photo-category-undetected'),
             peopleCount: document.getElementById('photo-category-people-count'),
+            catCount: document.getElementById('photo-category-cat-count'),
+            undetectedCount: document.getElementById('photo-category-undetected-count'),
             peopleBack: document.getElementById('photo-people-back'),
             peopleTotal: document.getElementById('photo-people-total'),
             peopleGrid: document.getElementById('photo-people-grid'),
@@ -82,6 +96,7 @@ const UIController = {
         this.bindEvents();
         document.addEventListener('appearance:languagechange', () => {
             this.updateHeaderTitle();
+            this.renderCategoryCounts();
             this.renderPeople();
         });
     },
@@ -94,6 +109,16 @@ const UIController = {
     bindEvents() {
         if (this.elements.peopleCard) {
             this.elements.peopleCard.onclick = () => App.showPeople();
+        }
+        if (this.elements.catCard) {
+            this.elements.catCard.onclick = () => {
+                window.location.href = 'album_browse.html?category=cat';
+            };
+        }
+        if (this.elements.undetectedCard) {
+            this.elements.undetectedCard.onclick = () => {
+                window.location.href = 'album_browse.html?category=undetected';
+            };
         }
         if (this.elements.peopleBack) {
             this.elements.peopleBack.onclick = () => App.showCategories();
@@ -144,6 +169,28 @@ const UIController = {
     },
 
     /**
+     * 用途说明：渲染人物、猫和未检出入口的照片数量，加载失败时显示占位符。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    renderCategoryCounts() {
+        /** @type {Object|null} */
+        const counts = State.categoryCounts;
+        const entries = [
+            [this.elements.peopleCount, counts ? counts.person_photo_count : null],
+            [this.elements.catCount, counts ? counts.cat_photo_count : null],
+            [this.elements.undetectedCount, counts ? counts.undetected_photo_count : null]
+        ];
+        entries.forEach(([element, count]) => {
+            if (!element) return;
+            const value = Number(count);
+            element.textContent = Number.isFinite(value) && count !== null
+                ? I18nManager.t('album.category_photo_count', { count: value })
+                : '—';
+        });
+    },
+
+    /**
      * 用途说明：更新人物总数、加载状态、空状态、错误状态与加载更多按钮。
      * 入参说明：无
      * 返回值说明：无
@@ -152,10 +199,6 @@ const UIController = {
         const isEmpty = State.people.length === 0;
         if (this.elements.peopleTotal) {
             this.elements.peopleTotal.textContent = I18nManager.t('album.people_total', { count: State.total });
-        }
-        if (this.elements.peopleCount) {
-            this.elements.peopleCount.textContent = I18nManager.t('album.people_total_short', { count: State.total });
-            this.elements.peopleCount.classList.toggle('hidden', State.total <= 0);
         }
         if (this.elements.peopleLoading) this.elements.peopleLoading.classList.toggle('hidden', !State.loading);
         if (this.elements.peopleEmpty) this.elements.peopleEmpty.classList.toggle('hidden', State.loading || !isEmpty || State.loadFailed || State.hasMore);
@@ -229,6 +272,13 @@ const UIController = {
         }
         info.appendChild(nameRow);
 
+        if (!person.is_confirmed) {
+            const pending = document.createElement('span');
+            pending.className = 'photo-person-pending';
+            pending.textContent = I18nManager.t('album.people_pending');
+            info.appendChild(pending);
+        }
+
         const stats = document.createElement('span');
         stats.className = 'photo-person-stats';
         stats.textContent = I18nManager.t('album.people_stats', {
@@ -285,6 +335,8 @@ const App = {
     init() {
         State.view = new URLSearchParams(window.location.search).get('view') === 'people' ? 'people' : 'categories';
         UIController.init();
+        UIController.renderCategoryCounts();
+        this.loadCategoryCounts();
         API.getCurrentUser(
             (data) => {
                 State.repoPermission = data.repo_permission || '';
@@ -297,6 +349,22 @@ const App = {
                 if (State.view === 'people') this.loadPeople(true);
             }
         );
+    },
+
+    /**
+     * 用途说明：加载三个分类入口的有效照片数量，失败时保留占位符且不影响人物目录。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    loadCategoryCounts() {
+        API.getCategoryCounts((data) => {
+            State.categoryCounts = {
+                person_photo_count: Number(data && data.person_photo_count) || 0,
+                cat_photo_count: Number(data && data.cat_photo_count) || 0,
+                undetected_photo_count: Number(data && data.undetected_photo_count) || 0
+            };
+            UIController.renderCategoryCounts();
+        }, () => UIController.renderCategoryCounts());
     },
 
     /**

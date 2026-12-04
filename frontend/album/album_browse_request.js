@@ -58,7 +58,7 @@ const AlbumBrowseRequest = {
     /**
      * 用途说明：按媒体路径游标获取相册列表，支持向下、包含式锚点定位与向上反向取数。
      * 入参说明：
-     *   params (Object) - { last_path, anchor_path, before_path, limit, search, file_type, sort_by, order_asc, person_id }，不使用页码参数
+     *   params (Object) - { last_path, anchor_path, before_path, limit, search, file_type, sort_by, order_asc, person_id, category }，不使用页码参数
      *   onSuccess (Function) - 成功回调，参数为不包含 page 字段的游标分页结果对象。
      *   onError (Function) - 失败回调，参数为错误信息。
      * 返回值说明：无
@@ -75,6 +75,7 @@ const AlbumBrowseRequest = {
             order_asc: params.order_asc ? 'true' : 'false'
         });
         if (params.person_id) query.set('person_id', String(params.person_id));
+        if (params.category) query.set('category', String(params.category));
         Request.get(`/api/album/list?${query.toString()}`, {}, false)
             .then(res => {
                 if (res.status === 'success') onSuccess(res.data);
@@ -86,7 +87,7 @@ const AlbumBrowseRequest = {
     /**
      * 用途说明：获取相册年份、月份、日期或首字母轴及每组首条媒体路径。
      * 入参说明：
-     *   params (Object) - { level, year, month, search, file_type, sort_by, order_asc, person_id }。
+     *   params (Object) - { level, year, month, search, file_type, sort_by, order_asc, person_id, category }。
      *   onSuccess (Function) - 成功回调，参数为 { level, items } 轴结果对象。
      *   onError (Function) - 失败回调，参数为错误信息。
      * 返回值说明：无
@@ -102,6 +103,7 @@ const AlbumBrowseRequest = {
             order_asc: params.order_asc ? 'true' : 'false'
         });
         if (params.person_id) query.set('person_id', String(params.person_id));
+        if (params.category) query.set('category', String(params.category));
         Request.get(`/api/album/axis?${query.toString()}`, {}, false)
             .then(res => {
                 if (res.status === 'success') onSuccess(res.data);
@@ -111,15 +113,31 @@ const AlbumBrowseRequest = {
     },
 
     /**
-     * 用途说明：按需为指定媒体生成缩略图（调用统一的缩略图生成接口）。
-     * 入参说明：
-     *   filePath (string) - 媒体文件完整路径。
-     *   onSuccess (Function) - 成功回调，参数为 {file_path, thumbnail_path}。
-     *   onError (Function) - 失败回调，参数为错误信息。
+     * 用途说明：获取指定照片的分类纠错信息，无脸图片也会返回有效分类结果。
+     * 入参说明：filePath (string) - 照片完整路径；onSuccess (Function) - 成功回调，参数为 FaceFileResult；
+     *           onError (Function) - 失败回调，参数为错误信息。
      * 返回值说明：无
      */
-    ensureThumbnail(filePath, onSuccess, onError) {
-        Request.post('/api/file_repository/thumbnail/ensure', { file_path: filePath }, {}, false)
+    getPhotoFileFaces(filePath, onSuccess, onError) {
+        /** @type {URLSearchParams} */
+        const query = new URLSearchParams({ path: filePath });
+        Request.get(`/api/album/face/file?${query.toString()}`, {}, false)
+            .then(res => {
+                if (res.status === 'success') onSuccess(res.data);
+                else onError(res.message);
+            })
+            .catch(err => onError(err.message || I18nManager.t('common.network_error')));
+    },
+
+    /**
+     * 用途说明：提交照片级分类纠错，auto 表示恢复后端自动识别。
+     * 入参说明：payload (Object) - {file_path, category, person_id?} 纠错参数；
+     *           onSuccess (Function) - 成功回调，参数为 {file_path, category, person_id, display_name}；
+     *           onError (Function) - 失败回调，参数为错误信息。
+     * 返回值说明：无
+     */
+    correctPhotoCategory(payload, onSuccess, onError) {
+        Request.post('/api/album/category/correct', payload, {}, false)
             .then(res => {
                 if (res.status === 'success') onSuccess(res.data);
                 else onError(res.message);

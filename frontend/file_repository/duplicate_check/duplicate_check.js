@@ -450,11 +450,10 @@ const App = {
     },
 
     /**
-     * 用途说明：悬停预览图片缩略图；若索引中尚无缩略图，则调用与相册共用的按需生成接口，
-     * 生成成功后（鼠标仍停留在该行内）立即展示预览，并回填行上的 data-thumbnail 避免重复请求。
+     * 用途说明：悬停时展示缩略图；缺失时显示占位图并通过全站统一入口加入生成队列。
      * 入参说明：
-     *   event (MouseEvent) - 触发悬停的鼠标事件（用于定位预览框）。
-     *   tr (HTMLElement) - 当前查重结果行元素（含 data-path、data-thumbnail）。
+     *   event (MouseEvent) - 触发悬停的鼠标事件。
+     *   tr (HTMLElement) - 当前查重结果行元素。
      * 返回值说明：无
      */
     previewFileThumbnail(event, tr) {
@@ -465,18 +464,22 @@ const App = {
             UIComponents.showQuickPreview(event, thumbnailPath);
             return;
         }
+        UIComponents.showQuickPreview(event, null, {
+            text: I18nManager.t('album.thumbnail_generating'),
+            iconClass: 'icon-image'
+        });
         if (!filePath || tr.dataset.thumbEnsuring === '1') return;
         tr.dataset.thumbEnsuring = '1';
-        DuplicateCheckAPI.ensureThumbnail(filePath, (data) => {
+        ThumbnailQueue.enqueue(filePath, (newThumbnailPath) => {
             tr.dataset.thumbEnsuring = '';
-            if (!data || !data.thumbnail_path) return;
-            tr.setAttribute('data-thumbnail', data.thumbnail_path);
+            if (!newThumbnailPath) return;
+            tr.setAttribute('data-thumbnail', newThumbnailPath);
             if (tr.matches(':hover')) {
-                UIComponents.showQuickPreview(tr.lastPointerEvent, data.thumbnail_path);
+                UIComponents.showQuickPreview(tr.lastPointerEvent, newThumbnailPath);
             }
         }, () => {
             tr.dataset.thumbEnsuring = '';
-        });
+        }, { watch: false });
     },
 
     /**

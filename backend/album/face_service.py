@@ -11,10 +11,10 @@ from backend.common.log_utils import LogUtils
 from backend.common.progress_manager import ProgressInfo, ProgressManager, ProgressStatus
 from backend.common.repo_context import get_current_repo_id, set_current_repo_id
 from backend.db.db_operations import DBOperations
-from backend.model.db.face_embedding_db_model import FaceEmbeddingDBModel
 from backend.model.db.face_queue_item_db_model import FaceQueueItemDBModel
 from backend.model.db.file_index_db_model import FileIndexDBModel
 from backend.model.face_index_result import FaceIndexSummaryResult, FaceTaskStatusResult
+from backend.model.face_recognition_info import FaceCopyInfo
 from backend.repository.repository_service import repositoryService
 from backend.setting.setting_service import settingService
 
@@ -22,6 +22,7 @@ from backend.setting.setting_service import settingService
 class FaceService:
     """
     用途说明：人脸索引任务服务，保证全系统同一时间只有一个识别任务、一个工作线程并按队列顺序处理。
+    处理内容：每张图片同时保存过滤后的人脸特征、人物归属与猫分类数量，同 MD5 副本直接继承结果。
     线程模型：持久化队列按文件路径去重；暂停只阻塞工作线程并保留队列，停止等待当前图片结束后清空队列。
     """
 
@@ -84,6 +85,10 @@ class FaceService:
                         LogUtils.info(t('face_task_already_running_log', repo_id=repo_id))
                         return False
 
+                    cleared_assignments: int = DBOperations.clear_outdated_auto_face_assignments()
+                    if cleared_assignments:
+                        LogUtils.info(t('face_outdated_assignments_cleared_log',
+                                        repo_id=repo_id, count=cleared_assignments))
                     if enqueue_pending and not DBOperations.enqueue_pending_face_images(PIPELINE_VERSION):
                         progress = cls._get_progress_manager(repo_id)
                         progress.set_status(ProgressStatus.ERROR)
@@ -404,17 +409,24 @@ class FaceService:
                             try:
                                 if not os.path.isfile(file_info.file_path):
                                     raise FileNotFoundError(t('face_image_not_found', path=file_info.file_path))
-                                faces: List[FaceEmbeddingDBModel] = engine.recognize(
-                                    file_info.file_path, file_info.file_md5
+                                copied_result: Optional[FaceCopyInfo] = DBOperations.copy_duplicate_face_result(
+                                    file_info, PIPELINE_VERSION, queue_item.id, queue_item.file_md5
                                 )
-                                if stop_event.is_set():
-                                    break
-                                if not DBOperations.save_face_file_result(
-                                    file_info, faces, PIPELINE_VERSION,
-                                    queue_item.id, queue_item.file_md5
-                                ):
-                                    raise RuntimeError(t('face_data_save_failed'))
-                                face_count += len(faces)
+                                if copied_result is None:
+                                    recognition = engine.recognize(
+                                        file_info.file_path, file_info.file_md5
+                                    )
+                                    if stop_event.is_set():
+                                        break
+                                    if not DBOperations.save_face_file_result(
+                                        file_info, recognition.faces, PIPELINE_VERSION,
+                                        queue_item.id, queue_item.file_md5,
+                                        cat_count=recognition.cat_count
+                                    ):
+                                        raise RuntimeError(t('face_data_save_failed'))
+                                    face_count += len(recognition.faces)
+                                else:
+                                    face_count += copied_result.face_count
                             except Exception as e:
                                 failed_count += 1
                                 cls._failed_by_repo[repo_id] = failed_count

@@ -16,6 +16,7 @@ from backend.common.repo_context import get_current_repo_id, set_current_repo_id
 from backend.common.response import success_response, error_response
 from backend.db.db_constants import DBConstants
 from backend.file_repository.thumbnail.thumbnail_service import ThumbnailService
+from backend.setting.setting_service import settingService
 from backend.model.album_axis_result import AlbumAxisResult
 from backend.model.album_settings_result import AlbumSettingsResult
 from backend.model.db.file_index_db_model import FileIndexDBModel
@@ -26,6 +27,8 @@ from backend.model.face_person_result import (
     FacePersonCorrectionResult,
     FacePersonResult,
 )
+from backend.model.photo_category_correction_result import PhotoCategoryCorrectionResult
+from backend.model.photo_category_counts_result import PhotoCategoryCountsResult
 from backend.model.thumbnail_dispatch_result import ThumbnailDispatchResult
 from backend.model.thumbnail_usage_result import ThumbnailUsageResult
 from backend.model.cursor_pagination_result import CursorPaginationResult
@@ -103,6 +106,7 @@ def list_album_media() -> Tuple[Any, int]:
         search (str): 文件名搜索关键词。
         file_type (str): 媒体类型筛选，空串为全部，可选 image（仅图片）/ video（仅视频）；非法值按全部处理。
         person_id (int): 可选人物 ID，仅返回该人物的有效照片，多脸照片不重复。
+        category (str): 可选照片分类，cat 表示含猫照片，undetected 表示无脸无猫照片，不能与 person_id 同时使用。
     返回值说明：统一 JSON 响应，data 为游标分页结果。
     """
     limit: int = request.args.get('limit', default=50, type=int)
@@ -119,12 +123,31 @@ def list_album_media() -> Tuple[Any, int]:
     person_id: Optional[int] = _parse_positive_int(raw_person_id)
     if raw_person_id is not None and person_id is None:
         return error_response(t('face_person_invalid_params'), 400)
+    category: str = request.args.get('category', default='').strip()
+    if category not in ('', 'cat', 'undetected') or (category and person_id is not None):
+        return error_response(t('album_category_invalid'), 400)
 
     result: CursorPaginationResult = AlbumService.get_album_list(
         limit, sort_by, order_asc, search_query, file_type,
-        last_path, anchor_path, before_path, person_id=person_id
+        last_path, anchor_path, before_path, person_id=person_id, category=category
     )
     return success_response(t('album_list_success'), data=asdict(result))
+
+
+@album_bp.route('/category/counts', methods=['GET'])
+@token_required
+def get_album_category_counts() -> Tuple[Any, int]:
+    """
+    用途说明：获取照片分类页面人物、猫和未检出入口的有效照片数量。
+    入参说明：无，仓库上下文来自请求中间件或 Query 参数 repo_id。
+    返回值说明：统一 JSON 响应，data 为 PhotoCategoryCountsResult。
+    """
+    try:
+        result: PhotoCategoryCountsResult = AlbumService.get_photo_category_counts()
+    except Exception as e:
+        LogUtils.error(t('album_category_counts_failed_log', error=str(e)))
+        return error_response(t('album_category_counts_failed'), 500)
+    return success_response(t('album_category_counts_success'), data=asdict(result))
 
 
 @album_bp.route('/axis', methods=['GET'])
@@ -141,6 +164,7 @@ def get_album_axis() -> Tuple[Any, int]:
         search (str): 文件名搜索关键词。
         file_type (str): 媒体类型筛选，空串为全部，可选 image/video。
         person_id (int): 可选人物 ID，仅聚合该人物的有效照片。
+        category (str): 可选照片分类，cat 表示含猫照片，undetected 表示无脸无猫照片，不能与 person_id 同时使用。
     返回值说明：统一 JSON 响应，data 为 AlbumAxisResult。
     """
     level: str = request.args.get('level', default='').strip()
@@ -164,9 +188,13 @@ def get_album_axis() -> Tuple[Any, int]:
     person_id: Optional[int] = _parse_positive_int(raw_person_id)
     if raw_person_id is not None and person_id is None:
         return error_response(t('face_person_invalid_params'), 400)
+    category: str = request.args.get('category', default='').strip()
+    if category not in ('', 'cat', 'undetected') or (category and person_id is not None):
+        return error_response(t('album_category_invalid'), 400)
 
     result: AlbumAxisResult = AlbumService.get_axis(
-        level, sort_by, order_asc, search_query, file_type, year, month, person_id=person_id
+        level, sort_by, order_asc, search_query, file_type, year, month,
+        person_id=person_id, category=category
     )
     return success_response(t('album_axis_success'), data=asdict(result))
 
@@ -277,6 +305,39 @@ def correct_album_face() -> Tuple[Any, int]:
     return success_response(t('face_person_correct_success'), data=asdict(result))
 
 
+@album_bp.route('/category/correct', methods=['POST'])
+@token_required
+def correct_album_photo_category() -> Tuple[Any, int]:
+    """
+    用途说明：人工修改整张照片分类或恢复自动识别，不修改自动人脸和猫识别数据。
+    入参说明（JSON）：file_path (str) - 图片路径；category (str) - person/cat/undetected/auto；person_id (int) - 人物分类时必填。
+    返回值说明：统一 JSON 响应，data 为 PhotoCategoryCorrectionResult；参数非法 400，文件或人物无效 404，成员 403。
+    """
+    if not _can_manage_face_people():
+        return error_response(t('user_repo_admin_required'), 403)
+    data: dict = request.get_json(silent=True) or {}
+    file_path: object = data.get('file_path')
+    category: object = data.get('category')
+    person_id: object = data.get('person_id')
+    if not isinstance(file_path, str) or not file_path.strip() \
+            or category not in ('person', 'cat', 'undetected', 'auto'):
+        return error_response(t('album_category_invalid'), 400)
+    if category == 'person' and (isinstance(person_id, bool) or not isinstance(person_id, int) or person_id <= 0):
+        return error_response(t('album_category_invalid'), 400)
+    if category != 'person' and person_id is not None:
+        return error_response(t('album_category_invalid'), 400)
+    try:
+        result: Optional[PhotoCategoryCorrectionResult] = FacePeopleService.correct_photo_category(
+            file_path.strip(), str(category), person_id if category == 'person' else None
+        )
+    except Exception as e:
+        LogUtils.error(t('album_category_correct_failed_log', error=str(e)))
+        return error_response(t('face_person_operation_failed'), 500)
+    if result is None:
+        return error_response(t('album_media_not_found'), 404)
+    return success_response(t('album_category_correct_success'), data=asdict(result))
+
+
 @album_bp.route('/face/avatar', methods=['GET'])
 @token_required
 def get_album_face_avatar() -> Any:
@@ -383,7 +444,7 @@ def generate_missing_thumbnails() -> Tuple[Any, int]:
 @token_required
 def get_album_settings():
     """
-    用途说明：获取相册设置（缩略图存储路径、全系统统一缩略图最大边长、新增文件自动生成缩略图与自动人脸识别开关）。
+    用途说明：获取相册设置（缩略图存储路径、全系统统一缩略图最大边长、新增文件自动生成缩略图、自动人脸识别与人物相似度）。
     入参说明：无
     返回值说明：统一 JSON 响应，data 为相册设置对象。
     """
@@ -395,12 +456,13 @@ def get_album_settings():
 @token_required
 def update_album_settings():
     """
-    用途说明：更新相册设置中的缩略图存储路径、全系统统一缩略图最大边长、新增文件自动生成缩略图与自动人脸识别开关。
+    用途说明：更新相册设置中的缩略图存储路径、全系统统一缩略图最大边长、新增文件自动生成缩略图、自动人脸识别开关与人物相似度。
     入参说明（JSON）：
         thumbnail_dir (str) - 新的缩略图存储路径。
         thumbnail_size (int, 可选) - 全系统缩略图最大边长（像素），仅当前仓库管理员可修改。
         auto_thumbnail_generation (bool, 可选) - 新增文件自动生成缩略图开关，仅当前仓库管理员可修改。
         auto_face_recognition (bool, 可选) - 自动识别新增图片开关，仅系统管理员可修改。
+        face_similarity_threshold (float, 可选) - 人物自动匹配余弦相似度，范围 0.10 到 1.00，仅系统管理员可修改。
     返回值说明：统一 JSON 响应，data 为更新后的相册设置对象。
     """
     data: dict = request.get_json(silent=True) or {}
@@ -408,6 +470,8 @@ def update_album_settings():
     thumbnail_size: Optional[int] = data.get('thumbnail_size')
     auto_thumbnail_generation: Optional[bool] = data.get('auto_thumbnail_generation')
     auto_face_recognition: Optional[bool] = data.get('auto_face_recognition')
+    raw_face_similarity_threshold: Any = data.get('face_similarity_threshold')
+    face_similarity_threshold: Optional[float] = None
     if thumbnail_size is not None:
         if isinstance(thumbnail_size, bool) or not isinstance(thumbnail_size, int) or thumbnail_size <= 0:
             return error_response(t('album_thumbnail_size_invalid', value=thumbnail_size), 400)
@@ -424,10 +488,18 @@ def update_album_settings():
             return error_response(t('album_auto_face_recognition_invalid', value=auto_face_recognition), 400)
         if not userService.is_admin(request.username):
             return error_response(t('user_admin_required'), 403)
+    if 'face_similarity_threshold' in data:
+        if not settingService.is_valid_face_similarity_threshold(raw_face_similarity_threshold):
+            return error_response(
+                t('album_face_similarity_threshold_invalid', value=raw_face_similarity_threshold), 400
+            )
+        if not userService.is_admin(request.username):
+            return error_response(t('user_admin_required'), 403)
+        face_similarity_threshold = float(raw_face_similarity_threshold)
 
     settings: Optional[AlbumSettingsResult] = AlbumService.update_settings(
         thumbnail_dir, _get_current_user(), thumbnail_size,
-        auto_thumbnail_generation, auto_face_recognition
+        auto_thumbnail_generation, auto_face_recognition, face_similarity_threshold
     )
     if settings is None:
         return error_response(t('album_settings_update_failed'), 500)

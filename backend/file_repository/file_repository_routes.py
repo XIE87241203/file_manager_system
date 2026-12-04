@@ -425,9 +425,9 @@ def get_thumbnail_sync_progress():
 @token_required
 def view_thumbnail():
     """
-    用途说明：返回缩略图文件流；发现修复前的旧缓存时，按 MD5 定位源文件并自动重建后再返回。
+    用途说明：返回缩略图文件流；发现修复前的旧缓存时，通过统一入口异步重建，重建完成前返回 404 触发前端重试。
     入参说明（Query）：path (str) - 缩略图文件绝对路径；token (str) - 登录凭证；repo_id (int) - 仓库 ID。
-    返回值说明：JPEG 文件流；路径非法返回 403，文件不存在返回 404。
+    返回值说明：JPEG 文件流；路径非法返回 403，文件不存在或旧缓存等待重建时返回 404。
     """
     path: str = request.args.get('path')
     if not path:
@@ -441,14 +441,18 @@ def view_thumbnail():
     if not os.path.exists(requested_path):
         return error_response(t('file_not_found'), 404)
 
-    # 修复前的旧缩略图未携带格式标记；访问时按 MD5 找到源文件并自动重建
+    # 修复前的旧缩略图未携带格式标记；访问时按 MD5 找到源文件并统一加入异步重建队列
     if not ThumbnailGenerator.is_current_thumbnail(requested_path):
         file_md5: str = os.path.splitext(os.path.basename(requested_path))[0]
         file_info: Optional[FileIndexDBModel] = DBOperations.get_file_by_md5(file_md5)
         if file_info and os.path.isfile(file_info.file_path):
-            result: ThumbnailResult = ThumbnailService.ensure_thumbnail(file_info.file_path)
+            result: ThumbnailResult = ThumbnailService.enqueue_thumbnail(file_info.file_path)
             if result.thumbnail_path and os.path.exists(result.thumbnail_path):
                 requested_path = result.thumbnail_path
+            else:
+                return error_response(t('thumb_ensure_failed'), 404)
+        else:
+            return error_response(t('file_not_found'), 404)
 
     return send_file(requested_path, mimetype='image/jpeg')
 
@@ -457,20 +461,21 @@ def view_thumbnail():
 @token_required
 def ensure_thumbnail():
     """
-    用途说明：统一的按需缩略图生成接口（相册瀑布流等场景），已存在则直接复用。
+    用途说明：全站统一缩略图入队接口，已有当前格式缩略图时直接返回，否则加入异步生成队列。
     入参说明（JSON）：file_path (str) - 文件完整路径。
-    返回值说明：统一 JSON 响应，data 为 {file_path, thumbnail_path}。
+    返回值说明：统一 JSON 响应，data 为 {file_path, thumbnail_path, queued}。
     """
     data: dict = request.get_json(silent=True) or {}
     file_path: str = (data.get('file_path') or '').strip()
     if not file_path:
         return error_response(t('params_missing'), 400)
 
-    result: ThumbnailResult = ThumbnailService.ensure_thumbnail(file_path)
-    if not result.thumbnail_path:
+    result: ThumbnailResult = ThumbnailService.enqueue_thumbnail(file_path)
+    if not result.thumbnail_path and not result.queued:
         return error_response(t('thumb_ensure_failed'), 500)
 
-    return success_response(t('thumb_ensure_success'), data=asdict(result))
+    message_key: str = 'thumb_ready_success' if result.thumbnail_path else 'thumb_enqueue_success'
+    return success_response(t(message_key), data=asdict(result))
 
 
 # --- 视频播放相关路由 ---

@@ -54,7 +54,7 @@ class ThumbnailGenerator:
     _generation_by_repo: Dict[int, int] = {}  # 停止时递增，用于取消暂停等待中的已取出任务
     # 缩略图格式标记：旧缓存未携带该标记，访问时会自动重建以应用 EXIF 方向修正
     THUMBNAIL_FORMAT_MARKER: bytes = b"file_manager_thumbnail_v2"
-    # 同步生成锁：相册按需生成缩略图时避免同一时刻重复写文件
+    # 缩略图生成与清空互斥锁：清空目录时等待正在生成的任务完成
     _generate_now_lock = threading.Lock()
 
     def __new__(cls) -> 'ThumbnailGenerator':
@@ -243,26 +243,6 @@ class ThumbnailGenerator:
             thumbnail_file.write(comment_segment)
             thumbnail_file.write(remaining_data)
             thumbnail_file.truncate()
-
-    def generate_now(self, file_info: FileIndexDBModel, size: int) -> Optional[str]:
-        """
-        用途说明：同步生成单个文件缩略图（供相册按需生成接口使用），完成后按 MD5 回填数据库路径。
-                  锁内会再次检查缩略图是否已存在：同内容文件并发请求时，后到的请求直接复用先到者
-                  的成果，避免对同一文件反复删除重建。修复前生成的旧缓存没有版本标记，会自动重建。
-        入参说明：
-            file_info (FileIndexDBModel): 文件索引模型。
-            size (int): 缩略图最大边长。
-        返回值说明：Optional[str] - 生成成功返回缩略图绝对路径，失败返回 None。
-        """
-        with self._generate_now_lock:
-            existing_path: Optional[str] = ThumbnailPathUtils.get_existing_thumbnail(file_info.file_md5)
-            if existing_path and self.is_current_thumbnail(existing_path):
-                DBOperations.update_thumbnail_path_by_md5(file_info.file_md5, existing_path)
-                return existing_path
-            _, thumb_path = self._generate_single_thumbnail(file_info, size)
-            if thumb_path:
-                DBOperations.update_thumbnail_path_by_md5(file_info.file_md5, thumb_path)
-            return thumb_path
 
     def _worker(self) -> None:
         """

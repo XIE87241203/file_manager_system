@@ -160,7 +160,7 @@ const UIController = {
     },
 
     /**
-     * 用途说明：渲染文件表格内容，视频行展示播放按钮，图片行展示预览图标（悬停图标时在鼠标右侧弹出缩略图预览，移开后关闭）
+     * 用途说明：渲染文件表格内容，图片和视频显示预览图标；文件名悬停时展示缩略图或占位图。
      * 入参说明：list (Array) - 文件数据列表
      * 返回值说明：无
      */
@@ -190,13 +190,15 @@ const UIController = {
             const durationStr = file.file_type === 'video' ? CommonUtils.formatDuration(file.video_duration) : '-';
 
             const isVideo = file.file_type === 'video';
-            const playBtnHtml = isVideo ? `<span class="play-btn" title="${I18nManager.t('file_repo.play_video')}"><i class="play-icon theme-icon icon-play" aria-hidden="true"></i></span>` : '';
-
-            const isImage = file.file_type === 'image';
-            const previewBtnHtml = isImage ? `<span class="preview-btn" title="${I18nManager.t('file_repo.preview_image')}"><i class="preview-icon theme-icon icon-image" aria-hidden="true"></i></span>` : '';
+            const isMedia = isVideo || file.file_type === 'image';
+            const previewTitleKey = isVideo ? 'file_repo.preview_video' : 'file_repo.preview_image';
+            const previewIconClass = isVideo ? 'icon-video' : 'icon-image';
+            const previewBtnHtml = isMedia
+                ? `<span class="preview-btn" title="${I18nManager.t(previewTitleKey)}"><i class="preview-icon theme-icon ${previewIconClass}" aria-hidden="true"></i></span>`
+                : '';
 
             let html = `
-                <td class="col-name" title="${fileName}">${playBtnHtml}${previewBtnHtml}${fileName}</td>
+                <td class="col-name" title="${fileName}">${previewBtnHtml}<span class="file-name-text">${fileName}</span></td>
                 <td class="col-size">${fileSizeStr}</td>
                 <td class="col-path" title="${file.file_path}">${file.file_path}</td>
                 <td class="col-type">${file.file_type || I18nManager.t('file_repo.unknown')}</td>
@@ -215,39 +217,20 @@ const UIController = {
 
             tr.innerHTML = html;
             
-            if (isVideo) {
-                const playBtn = tr.querySelector('.play-btn');
-                playBtn.onclick = (e) => {
-                    e.stopPropagation();
-                    App.handlePlayVideo(file.file_path);
-                };
-            }
-
-            if (isImage) {
+            if (isMedia) {
                 const previewBtn = tr.querySelector('.preview-btn');
-                previewBtn.addEventListener('mouseenter', (e) => App.previewFileThumbnail(e, file, tr));
-                previewBtn.addEventListener('mousemove', (e) => {
-                    file.lastPointerEvent = e;
-                    UIComponents.moveQuickPreview(e);
-                });
-                previewBtn.addEventListener('mouseleave', (e) => {
-                    // 鼠标仍在行内且开启了行级快速预览时保持预览，避免覆盖已有的整行悬停预览功能
-                    if (State.settings && State.settings.file_repository.quick_view_thumbnail && tr.contains(e.relatedTarget)) {
-                        App.previewFileThumbnail(e, file, tr);
-                    } else {
-                        UIComponents.hideQuickPreview();
-                    }
-                });
-                previewBtn.onclick = (e) => e.stopPropagation();
-            }
+                previewBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    App.openMediaPreview(file);
+                };
 
-            if (State.settings && State.settings.file_repository.quick_view_thumbnail) {
-                tr.addEventListener('mouseenter', (e) => App.previewFileThumbnail(e, file, tr));
-                tr.addEventListener('mousemove', (e) => {
+                const fileNameEl = tr.querySelector('.file-name-text');
+                fileNameEl.addEventListener('mouseenter', (e) => App.previewFileThumbnail(e, file, fileNameEl));
+                fileNameEl.addEventListener('mousemove', (e) => {
                     file.lastPointerEvent = e;
                     UIComponents.moveQuickPreview(e);
                 });
-                tr.addEventListener('mouseleave', () => UIComponents.hideQuickPreview());
+                fileNameEl.addEventListener('mouseleave', () => UIComponents.hideQuickPreview());
             }
 
             tableBody.appendChild(tr);
@@ -460,33 +443,100 @@ const App = {
     },
 
     /**
-     * 用途说明：悬停预览图片缩略图；若索引中尚无缩略图，则调用与相册共用的按需生成接口，
-     * 生成成功后（鼠标仍停留在该行内）立即展示预览，并回填当前行数据避免重复请求。
-     * 入参说明：
-     *   event (MouseEvent) - 触发悬停的鼠标事件（用于定位预览框）。
-     *   file (Object) - 当前行文件数据（含 file_path、file_type、thumbnail_path）。
-     *   tr (HTMLElement) - 当前表格行元素，用于判断鼠标是否仍停留在行内。
+     * 用途说明：打开单文件媒体预览弹窗，不显示上一张/下一张导航。
+     * 入参说明：file (Object) - 当前图片或视频文件数据。
      * 返回值说明：无
      */
-    previewFileThumbnail(event, file, tr) {
+    openMediaPreview(file) {
+        if (!file) return;
+        MediaPreview.open([file], 0, {
+            showNavigation: false,
+            showSelect: true,
+            showDownload: true,
+            showDetail: true,
+            showDelete: false,
+            showCorrect: false,
+            buildMediaUrl: filePath => FileRepositoryAPI.buildMediaUrl(filePath),
+            isSelected: filePath => State.selectedPaths.has(filePath),
+            getSelectedCount: () => State.selectedPaths.size,
+            onSelect: (item, selected) => this.setPreviewSelection(item.file_path, selected),
+            onDownload: item => FileRepositoryAPI.downloadFile(item.file_path)
+        });
+    },
+
+    /**
+     * 用途说明：同步预览弹窗选择状态与文件表格行。
+     * 入参说明：
+     *   filePath (string) - 文件完整路径。
+     *   selected (boolean) - 是否选中。
+     * 返回值说明：无
+     */
+    setPreviewSelection(filePath, selected) {
+        if (selected) State.selectedPaths.add(filePath);
+        else State.selectedPaths.delete(filePath);
+        const row = Array.from(UIController.elements.tableBody.querySelectorAll('tr[data-path]'))
+            .find(item => item.getAttribute('data-path') === filePath);
+        if (row) {
+            row.classList.toggle('selected-row', selected);
+            const checkbox = row.querySelector('.file-checkbox');
+            if (checkbox) checkbox.checked = selected;
+        }
+        UIController.updateDeleteButtonVisibility();
+    },
+
+    /**
+     * 用途说明：悬停图片或视频文件名时按仓库开关展示缩略图；缺失时显示占位图并加入统一生成队列。
+     * 入参说明：
+     *   event (MouseEvent) - 触发悬停的鼠标事件。
+     *   file (Object) - 当前文件数据。
+     *   fileNameEl (HTMLElement) - 文件名节点，用于判断鼠标是否仍停留在原位置。
+     * 返回值说明：无
+     */
+    previewFileThumbnail(event, file, fileNameEl) {
+        if (!State.settings || !State.settings.file_repository || !State.settings.file_repository.quick_view_thumbnail) return;
         file.lastPointerEvent = event;
+        const placeholder = {
+            text: I18nManager.t('album.thumbnail_generating'),
+            iconClass: file.file_type === 'video' ? 'icon-video' : 'icon-image'
+        };
+        const retryOptions = {
+            onError: () => {
+                if (file.thumbRetried) {
+                    UIComponents.showQuickPreview(file.lastPointerEvent, null, {
+                        text: I18nManager.t('album.thumbnail_failed'),
+                        iconClass: placeholder.iconClass
+                    });
+                    return;
+                }
+                file.thumbRetried = true;
+                file.thumbnail_path = null;
+                file.thumbEnsuring = false;
+                this.previewFileThumbnail(file.lastPointerEvent, file, fileNameEl);
+            }
+        };
         if (file.thumbnail_path) {
-            UIComponents.showQuickPreview(event, file.thumbnail_path);
+            UIComponents.showQuickPreview(event, file.thumbnail_path, retryOptions);
             return;
         }
-        // 仅图片需要预览；生成中或非图片直接跳过，避免重复请求
-        if (file.file_type !== 'image' || file.thumbEnsuring) return;
+        UIComponents.showQuickPreview(event, null, placeholder);
+        if (file.thumbEnsuring) return;
         file.thumbEnsuring = true;
-        FileRepositoryAPI.ensureThumbnail(file.file_path, (data) => {
+        ThumbnailQueue.enqueue(file.file_path, (thumbnailPath) => {
             file.thumbEnsuring = false;
-            if (!data || !data.thumbnail_path) return;
-            file.thumbnail_path = data.thumbnail_path;
-            if (tr.matches(':hover')) {
-                UIComponents.showQuickPreview(file.lastPointerEvent, data.thumbnail_path);
+            if (!thumbnailPath) return;
+            file.thumbnail_path = thumbnailPath;
+            if (fileNameEl.matches(':hover')) {
+                UIComponents.showQuickPreview(file.lastPointerEvent, thumbnailPath, retryOptions);
             }
         }, () => {
             file.thumbEnsuring = false;
-        });
+            if (fileNameEl.matches(':hover')) {
+                UIComponents.showQuickPreview(file.lastPointerEvent, null, {
+                    text: I18nManager.t('album.thumbnail_failed'),
+                    iconClass: placeholder.iconClass
+                });
+            }
+        }, { watch: false });
     },
 
     /**

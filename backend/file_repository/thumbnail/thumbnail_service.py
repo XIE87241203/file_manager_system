@@ -22,22 +22,19 @@ class ThumbnailService(BaseAsyncService):
     管理职责：
     1. 派发缩略图生成任务（手动批量派发与索引新增文件入队）。
     2. 同步物理文件（耗时操作，利用线程池异步清理无效文件）。
-    3. 提供按需生成与生成队列余量监控。
+    3. 提供按需统一入队与生成队列余量监控。
     4. 全量清空物理缩略图并重置当前仓库的缩略图路径记录。
     """
 
     @classmethod
-    def ensure_thumbnail(cls, file_path: str) -> ThumbnailResult:
+    def enqueue_thumbnail(cls, file_path: str) -> ThumbnailResult:
         """
-        用途说明：统一的按需缩略图生成入口（相册等页面共用同一接口）。
-            1. 仅处理图片/视频、非回收站且物理文件真实存在的索引记录；
-            2. 同内容（同 MD5）缩略图已存在且为当前格式时直接复用并回填数据库；
-            3. 缺失或仍是修复前旧缓存时调用生成器同步重建；并发生成由生成器内部加锁与原子写入兜底。
+        用途说明：全站统一缩略图入队入口，已有当前格式缩略图时直接复用，否则加入异步生成队列。
         入参说明：
             file_path (str): 文件完整路径。
-        返回值说明：ThumbnailResult - 源文件路径与缩略图路径（失败时缩略图路径为空）。
+        返回值说明：ThumbnailResult - thumbnail_path 为已有缩略图路径；queued 为 True 表示已加入队列。
         """
-        result: ThumbnailResult = ThumbnailResult(file_path=file_path, thumbnail_path=None)
+        result: ThumbnailResult = ThumbnailResult(file_path=file_path, thumbnail_path=None, queued=False)
         try:
             file_info: Optional[FileIndexDBModel] = DBOperations.get_file_by_path(file_path)
             media_types: List[str] = [FileType.IMAGE.value, FileType.VIDEO.value]
@@ -47,17 +44,18 @@ class ThumbnailService(BaseAsyncService):
                 LogUtils.error(t('thumb_ensure_file_invalid', path=file_path))
                 return result
 
-            thumb_size: int = settingService.get_album_thumbnail_size()
+            existing_path: Optional[str] = ThumbnailGenerator.get_existing_thumbnail_path(file_info.file_md5)
+            if existing_path and ThumbnailGenerator.is_current_thumbnail(existing_path):
+                DBOperations.update_thumbnail_path_by_md5(file_info.file_md5, existing_path)
+                result.thumbnail_path = existing_path
+                LogUtils.info(t('thumb_enqueue_reused_log', path=file_path, thumb_path=existing_path))
+                return result
 
-            # 生成器内部判断当前缓存是否可复用，旧格式缓存会在这里自动重建
-            generated_path: Optional[str] = ThumbnailGenerator().generate_now(file_info, thumb_size)
-            result.thumbnail_path = generated_path
-            if generated_path:
-                LogUtils.info(t('thumb_ensure_generated_log', path=file_path, thumb_path=generated_path))
-            else:
-                LogUtils.error(t('thumb_ensure_generate_failed', path=file_path))
+            ThumbnailGenerator().add_tasks([file_info])
+            result.queued = True
+            LogUtils.info(t('thumb_enqueue_queued_log', path=file_path))
         except Exception as e:
-            LogUtils.error(t('thumb_ensure_generate_error', path=file_path, error=str(e)))
+            LogUtils.error(t('thumb_enqueue_error', path=file_path, error=str(e)))
         return result
 
     @classmethod

@@ -536,7 +536,9 @@ class DBManager:
         file_index: type = DBConstants.FileIndex
         people: type = DBConstants.FacePerson
         assignment: type = DBConstants.FacePersonAssignment
+        override: type = DBConstants.PhotoCategoryOverride
 
+        DBManager._create_photo_category_override_table(cursor)
         cursor.execute(f'''
             CREATE TABLE IF NOT EXISTS {queue.TABLE_NAME} (
                 {queue.COL_ID} INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -553,6 +555,7 @@ class DBManager:
                 {state.COL_FILE_MD5} TEXT NOT NULL,
                 {state.COL_PIPELINE_VERSION} TEXT NOT NULL,
                 {state.COL_FACE_COUNT} INTEGER NOT NULL DEFAULT 0,
+                {state.COL_CAT_COUNT} INTEGER NOT NULL DEFAULT 0,
                 {state.COL_PROCESSED_AT} DATETIME DEFAULT CURRENT_TIMESTAMP
             )
         ''')
@@ -593,10 +596,19 @@ class DBManager:
                 {people.COL_NAME} TEXT,
                 {people.COL_CENTROID} BLOB,
                 {people.COL_SAMPLE_COUNT} INTEGER NOT NULL DEFAULT 0,
+                {people.COL_IS_CONFIRMED} INTEGER NOT NULL DEFAULT 0,
                 {people.COL_CREATED_AT} DATETIME DEFAULT CURRENT_TIMESTAMP,
                 {people.COL_UPDATED_AT} DATETIME DEFAULT CURRENT_TIMESTAMP
             )
         ''')
+        # v29：图片处理状态补充猫数量空列，不扫描图片或自动执行识别。
+        DBManager._add_column_if_missing(
+            cursor, state.TABLE_NAME, state.COL_CAT_COUNT, 'INTEGER NOT NULL DEFAULT 0'
+        )
+        # v28：兼容版本号已更新但列缺失的旧库，只补空列，不扫描图片或重算人物。
+        DBManager._add_column_if_missing(
+            cursor, people.TABLE_NAME, people.COL_IS_CONFIRMED, 'INTEGER NOT NULL DEFAULT 0'
+        )
         cursor.execute(f'''
             CREATE TABLE IF NOT EXISTS {assignment.TABLE_NAME} (
                 {assignment.COL_FACE_ID} INTEGER PRIMARY KEY,
@@ -614,6 +626,25 @@ class DBManager:
             f"CREATE INDEX IF NOT EXISTS idx_face_person_assignments_face_id "
             f"ON {assignment.TABLE_NAME} ({assignment.COL_FACE_ID})"
         )
+
+    @staticmethod
+    def _create_photo_category_override_table(cursor: sqlite3.Cursor) -> None:
+        """
+        用途说明：创建人工照片分类覆盖表，仅保存结构，不扫描或修改现有照片。
+        入参说明：cursor (sqlite3.Cursor) - 数据库游标。
+        返回值说明：无
+        """
+        from backend.db.db_constants import DBConstants
+        override: type = DBConstants.PhotoCategoryOverride
+        cursor.execute(f'''
+            CREATE TABLE IF NOT EXISTS {override.TABLE_NAME} (
+                {override.COL_FILE_PATH} TEXT PRIMARY KEY,
+                {override.COL_FILE_MD5} TEXT NOT NULL,
+                {override.COL_CATEGORY} TEXT NOT NULL,
+                {override.COL_PERSON_ID} INTEGER,
+                {override.COL_UPDATED_AT} DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
 
     @staticmethod
     def _backfill_file_names(cursor: sqlite3.Cursor, table_name: str) -> None:
@@ -1028,6 +1059,33 @@ class DBManager:
                 LogUtils.info(t('db_migrate_v27_success'))
             except Exception as e:
                 LogUtils.error(t('db_migrate_v27_failed', error=str(e)))
+                raise e
+
+        if old_version < 28:
+            # 升级到版本 28：仅为人物表补充未确认标记空列，不扫描文件或重算人物。
+            try:
+                DBManager._create_face_tables(cursor)
+                LogUtils.info(t('db_migrate_v28_success'))
+            except Exception as e:
+                LogUtils.error(t('db_migrate_v28_failed', error=str(e)))
+                raise e
+
+        if old_version < 29:
+            # 升级到版本 29：仅为图片处理状态补充猫数量空列，不扫描文件或自动识别。
+            try:
+                DBManager._create_face_tables(cursor)
+                LogUtils.info(t('db_migrate_v29_success'))
+            except Exception as e:
+                LogUtils.error(t('db_migrate_v29_failed', error=str(e)))
+                raise e
+
+        if old_version < 30:
+            # 升级到版本 30：仅创建人工照片分类覆盖表，不扫描图片或修改现有分类。
+            try:
+                DBManager._create_photo_category_override_table(cursor)
+                LogUtils.info(t('db_migrate_v30_success'))
+            except Exception as e:
+                LogUtils.error(t('db_migrate_v30_failed', error=str(e)))
                 raise e
 
     @staticmethod

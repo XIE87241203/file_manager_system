@@ -1,5 +1,6 @@
 import hashlib
 import json
+import math
 import os
 import sys
 from dataclasses import asdict, fields
@@ -15,7 +16,12 @@ from backend.common.timezone_utils import (
 )
 from backend.common.utils import Utils
 from backend.model.db.user_db_model import UserDBModel
-from backend.setting.setting_models import AppConfig
+from backend.setting.setting_models import (
+    DEFAULT_FACE_SIMILARITY_THRESHOLD,
+    MAX_FACE_SIMILARITY_THRESHOLD,
+    MIN_FACE_SIMILARITY_THRESHOLD,
+    AppConfig,
+)
 
 
 class SettingService:
@@ -69,6 +75,17 @@ class SettingService:
             return 256
         return value
 
+    def get_album_face_similarity_threshold(self) -> float:
+        """
+        用途说明：读取人物自动匹配的余弦相似度阈值，并兜底校正旧配置中的非法值。
+        入参说明：无。
+        返回值说明：float - 有效的相似度阈值，非法值回退为默认值 0.55。
+        """
+        value: Any = self._config.album.face_similarity_threshold
+        if not self.is_valid_face_similarity_threshold(value):
+            return DEFAULT_FACE_SIMILARITY_THRESHOLD
+        return float(value)
+
     def _load_config(self) -> None:
         """
         用途：从本地 JSON 文件中加载配置信息。
@@ -99,6 +116,9 @@ class SettingService:
 
             # 校正相册缩略图尺寸，非法时回退默认 256 像素
             self._normalize_album_thumbnail_size()
+
+            # 校正人物自动匹配相似度，非法时回退默认 0.55
+            self._normalize_album_face_similarity_threshold()
 
             # 加载后立即缓存哈希值
             self._cache_password_hash()
@@ -196,6 +216,30 @@ class SettingService:
             self._config.album.thumbnail_size = 256
             self.save_config()
             LogUtils.info(t('config_thumbnail_size_normalized', size=256))
+
+    def _normalize_album_face_similarity_threshold(self) -> None:
+        """
+        用途说明：加载配置后校正人物自动匹配相似度，非法时回退默认值并持久化。
+        入参说明：无。
+        返回值说明：无。
+        """
+        value: Any = self._config.album.face_similarity_threshold
+        if not self.is_valid_face_similarity_threshold(value):
+            self._config.album.face_similarity_threshold = DEFAULT_FACE_SIMILARITY_THRESHOLD
+            self.save_config()
+            LogUtils.info(t('config_face_similarity_normalized', value=DEFAULT_FACE_SIMILARITY_THRESHOLD))
+
+    @staticmethod
+    def is_valid_face_similarity_threshold(value: Any) -> bool:
+        """
+        用途说明：判断人物自动匹配相似度是否合法，拒绝布尔值、非数字、非有限值及越界值。
+        入参说明：value - 来自设置接口或配置文件的待校验值。
+        返回值说明：bool - 位于 0.10 到 1.00 之间时返回 True。
+        """
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return False
+        number: float = float(value)
+        return math.isfinite(number) and MIN_FACE_SIMILARITY_THRESHOLD <= number <= MAX_FACE_SIMILARITY_THRESHOLD
 
     @staticmethod
     def _is_valid_timezone_offset(value: Any) -> bool:
@@ -323,6 +367,7 @@ class SettingService:
         说明：登录锁定参数（login_max_attempts / login_lockout_minutes）必须为不小于 1 的整数，
         日志保留天数（log_management.retention_days）必须为不小于 1 的整数或 None（永久保留），
         相册缩略图尺寸（album.thumbnail_size）必须为正整数，
+        人物自动匹配相似度（album.face_similarity_threshold）必须为 0.10 到 1.00 之间的有限数字，
         新增文件自动生成缩略图（album.auto_thumbnail_generation）必须为布尔值，任一非法则拒绝本次更新并返回 False。
         入参：data: 包含更新项的字典，其一级键名应与 AppConfig 字段名一致（如 'user_data', 'file_repository'）。
         入参：operator_name: 执行更新操作的用户。
@@ -364,6 +409,16 @@ class SettingService:
                 thumbnail_size: Any = album_section.get('thumbnail_size')
                 if isinstance(thumbnail_size, bool) or not isinstance(thumbnail_size, int) or thumbnail_size <= 0:
                     LogUtils.error(t('album_thumbnail_size_invalid', value=thumbnail_size))
+                    return False
+
+            # 人物自动匹配相似度必须为有限数字，避免错误配置导致不同人物被大量合并
+            if isinstance(album_section, dict) and 'face_similarity_threshold' in album_section:
+                face_similarity_threshold: Any = album_section.get('face_similarity_threshold')
+                if not self.is_valid_face_similarity_threshold(face_similarity_threshold):
+                    LogUtils.error(t('album_face_similarity_threshold_invalid',
+                                     value=face_similarity_threshold,
+                                     min=MIN_FACE_SIMILARITY_THRESHOLD,
+                                     max=MAX_FACE_SIMILARITY_THRESHOLD))
                     return False
 
             # 新增文件自动生成缩略图仅接受布尔值，避免字符串被误判为开启

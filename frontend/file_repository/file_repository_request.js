@@ -130,28 +130,50 @@ const FileRepositoryAPI = {
     },
 
     /**
-     * 用途说明：按需生成或复用单个文件缩略图（与相册缩略图共用同一接口）
-     * 入参说明：filePath (String) - 文件完整路径；onSuccess (Function) - 成功回调（参数为 {file_path, thumbnail_path}）；onError (Function) - 失败回调
-     * 返回值说明：无
+     * 用途说明：构建带 Token 与仓库上下文的媒体预览地址。
+     * 入参说明：filePath (String) - 媒体文件完整路径。
+     * 返回值说明：String - 可直接用于图片或视频播放器的地址。
      */
-    ensureThumbnail(filePath, onSuccess, onError) {
-        Request.post('/api/file_repository/thumbnail/ensure', { file_path: filePath }, {}, false)
-            .then(res => {
-                if (res.status === 'success') onSuccess(res.data);
-                else onError(res.message);
-            })
-            .catch(err => onError(err.message || I18nManager.t('common.network_error')));
+    buildMediaUrl(filePath) {
+        const token = Request.getCookie('token') || '';
+        const repoId = typeof RepoContext !== 'undefined' ? RepoContext.get() : 1;
+        return `${Request.baseUrl}/api/album/media?path=${encodeURIComponent(filePath)}&token=${encodeURIComponent(token)}&repo_id=${encodeURIComponent(repoId)}`;
     },
 
     /**
-     * 用途说明：获取系统全局设置
-     * 入参说明：onSuccess (Function) - 成功回调；onError (Function) - 失败回调
+     * 用途说明：构建带 Token 与仓库上下文的下载地址。
+     * 入参说明：filePath (String) - 待下载文件完整路径。
+     * 返回值说明：String - 附件下载地址。
+     */
+    buildDownloadUrl(filePath) {
+        const token = Request.getCookie('token') || '';
+        const repoId = typeof RepoContext !== 'undefined' ? RepoContext.get() : 1;
+        return `${Request.baseUrl}/api/album/download?path=${encodeURIComponent(filePath)}&token=${encodeURIComponent(token)}&repo_id=${encodeURIComponent(repoId)}`;
+    },
+
+    /**
+     * 用途说明：触发单个文件下载。
+     * 入参说明：filePath (String) - 待下载文件完整路径。
+     * 返回值说明：无。
+     */
+    downloadFile(filePath) {
+        const anchor = document.createElement('a');
+        anchor.href = this.buildDownloadUrl(filePath);
+        anchor.download = '';
+        document.body.appendChild(anchor);
+        anchor.click();
+        document.body.removeChild(anchor);
+    },
+
+    /**
+     * 用途说明：获取当前仓库的独立配置，供文件管理页读取悬停缩略图等仓库级开关。
+     * 入参说明：onSuccess (Function) - 成功回调，参数为包含 file_repository 的配置对象；onError (Function) - 失败回调。
      * 返回值说明：无
      */
     getSettings(onSuccess, onError) {
-        Request.get('/api/setting/get')
+        Request.get('/api/repository/config')
             .then(res => {
-                if (res.status === 'success') onSuccess(res.data);
+                if (res.status === 'success') onSuccess({ file_repository: res.data });
                 else onError(res.message);
             })
             .catch(err => onError(err.message || I18nManager.t('common.network_error')));

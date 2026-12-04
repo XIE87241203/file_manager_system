@@ -354,18 +354,38 @@ const UIComponents = {
     },
 
     /**
-     * @description 用途说明：显示快速预览图片
+     * @description 用途说明：显示快速预览图片；缩略图缺失时显示占位图
      * @param {Event} e - 入参说明：鼠标事件对象
-     * @param {string} thumbPath - 入参说明：缩略图路径
+     * @param {string|null} thumbPath - 入参说明：缩略图路径，为空时显示占位图
+     * @param {Object} options - 入参说明：占位图配置 {text, iconClass}；图片加载失败回调 {onError}
      * @returns {void} - 返回值说明：无
      */
-    showQuickPreview(e, thumbPath) {
-        if (!thumbPath) return;
+    showQuickPreview(e, thumbPath, options = {}) {
         this.initQuickPreview();
-        const apiBase = Request.baseUrl;
-        const token = Request.getCookie('token');
-        const imgUrl = `${apiBase}/api/file_repository/thumbnail/view?path=${encodeURIComponent(thumbPath)}&token=${token}&v=2`;
-        this._previewPopover.innerHTML = `<img src="${imgUrl}" alt="预览图">`;
+        if (thumbPath) {
+            const apiBase = Request.baseUrl;
+            const token = Request.getCookie('token');
+            const repoId = typeof RepoContext !== 'undefined' ? RepoContext.get() : 1;
+            const imgUrl = `${apiBase}/api/file_repository/thumbnail/view?path=${encodeURIComponent(thumbPath)}&token=${token}&repo_id=${encodeURIComponent(repoId)}&v=2`;
+            const image = document.createElement('img');
+            image.src = imgUrl;
+            image.alt = I18nManager.t('file_repo.preview_image');
+            image.onerror = () => {
+                if (typeof options.onError === 'function') options.onError();
+                else this.hideQuickPreview();
+            };
+            this._previewPopover.replaceChildren(image);
+        } else {
+            const placeholder = document.createElement('div');
+            placeholder.className = 'quick-preview-placeholder';
+            const icon = document.createElement('span');
+            icon.className = `theme-icon ${options.iconClass || 'icon-image'}`;
+            icon.setAttribute('aria-hidden', 'true');
+            const text = document.createElement('span');
+            text.textContent = options.text || I18nManager.t('album.thumbnail_generating');
+            placeholder.append(icon, text);
+            this._previewPopover.replaceChildren(placeholder);
+        }
         this._previewPopover.style.display = 'block';
         this.moveQuickPreview(e);
     },

@@ -3,6 +3,7 @@ from contextlib import nullcontext
 from typing import Iterable, List, Optional
 
 from backend.album.face_embedding_utils import FaceEmbeddingUtils
+from backend.album.face_pipeline import PIPELINE_VERSION
 from backend.common.file_type_enum import FileType
 from backend.common.i18n_utils import t
 from backend.db.db_constants import DBConstants
@@ -26,7 +27,7 @@ class FacePeopleProcessor(BaseDBProcessor):
     def get_unassigned_faces(after_id: int = 0, limit: int = BATCH_SIZE,
                              conn: Optional[sqlite3.Connection] = None) -> List[FaceEmbeddingDBModel]:
         """
-        用途说明：按人脸 ID 游标读取路径与 MD5 均匹配当前有效索引的旧脸。
+        用途说明：按人脸 ID 游标读取路径与 MD5 均匹配当前有效索引、且属于当前流水线的旧脸。
         入参说明：after_id (int) - 上一批最后人脸 ID；limit (int) - 单批数量；conn - 可选事务连接。
         返回值说明：List[FaceEmbeddingDBModel] - 按 ID 升序排列的待分组人脸。
         """
@@ -39,13 +40,55 @@ class FacePeopleProcessor(BaseDBProcessor):
               AND f.{file_index.COL_FILE_MD5} = fe.{face.COL_FILE_MD5}
             LEFT JOIN {assignment.TABLE_NAME} a ON a.{assignment.COL_FACE_ID} = fe.{face.COL_ID}
             WHERE fe.{face.COL_ID} > ? AND a.{assignment.COL_FACE_ID} IS NULL
+              AND fe.{face.COL_PIPELINE_VERSION} = ?
               AND f.{file_index.COL_FILE_TYPE} = ? AND {file_index.active_condition('f')}
             ORDER BY fe.{face.COL_ID} ASC LIMIT ?
         """
         rows: List[dict] = BaseDBProcessor._execute(
-            query, (after_id, FileType.IMAGE.value, limit), is_query=True, conn=conn
+            query, (after_id, PIPELINE_VERSION, FileType.IMAGE.value, limit), is_query=True, conn=conn
         )
         return [FaceEmbeddingDBModel(**row) for row in rows]
+
+    @staticmethod
+    def clear_outdated_auto_assignments(conn: Optional[sqlite3.Connection] = None) -> int:
+        """
+        用途说明：分批清除旧流水线的自动人物归属，保留人工纠错并重算受影响人物质心。
+        入参说明：conn - 可选事务连接；流水线版本固定取当前 PIPELINE_VERSION。
+        返回值说明：int - 清除的自动归属数量；单批最多 200 条，不将全表加载到内存。
+        """
+        face: type = DBConstants.FaceEmbedding
+        assignment: type = DBConstants.FacePersonAssignment
+        deleted: int = 0
+        after_id: int = 0
+        with (db_manager.transaction() if conn is None else nullcontext(conn)) as tx:
+            if conn is None:
+                tx.execute('BEGIN IMMEDIATE')
+            while True:
+                rows: List[dict] = BaseDBProcessor._execute(
+                    f"SELECT a.{assignment.COL_FACE_ID} AS face_id, "
+                    f"a.{assignment.COL_PERSON_ID} AS person_id FROM {assignment.TABLE_NAME} a "
+                    f"INNER JOIN {face.TABLE_NAME} fe ON fe.{face.COL_ID} = a.{assignment.COL_FACE_ID} "
+                    f"WHERE a.{assignment.COL_FACE_ID} > ? AND a.{assignment.COL_SOURCE} = ? "
+                    f"AND fe.{face.COL_PIPELINE_VERSION} <> ? "
+                    f"ORDER BY a.{assignment.COL_FACE_ID} ASC LIMIT ?",
+                    (after_id, assignment.SOURCE_AUTO, PIPELINE_VERSION, FacePeopleProcessor.BATCH_SIZE),
+                    is_query=True, conn=tx
+                )
+                if not rows:
+                    break
+                face_ids: List[int] = [int(row['face_id']) for row in rows]
+                affected_people: set[int] = {int(row['person_id']) for row in rows}
+                placeholders: str = ','.join('?' for _ in face_ids)
+                deleted += BaseDBProcessor._execute(
+                    f"DELETE FROM {assignment.TABLE_NAME} WHERE {assignment.COL_FACE_ID} IN ({placeholders}) "
+                    f"AND {assignment.COL_SOURCE} = ?",
+                    tuple(face_ids + [assignment.SOURCE_AUTO]), conn=tx
+                )
+                FacePeopleProcessor.recalculate_people(affected_people, conn=tx)
+                after_id = face_ids[-1]
+                if len(rows) < FacePeopleProcessor.BATCH_SIZE:
+                    break
+        return deleted
 
     @staticmethod
     def get_faces_by_path(file_path: str,
@@ -111,36 +154,37 @@ class FacePeopleProcessor(BaseDBProcessor):
                                 excluded_ids: Optional[set[int]] = None,
                                 conn: Optional[sqlite3.Connection] = None) -> List[FacePersonDBModel]:
         """
-        用途说明：分批读取可用于自动匹配的人物质心候选。
+        用途说明：分批读取可用于自动匹配的人物质心候选，并聚合当前内容的人脸宽高比。
         入参说明：after_id (int) - 上一批人物 ID；limit (int) - 单批数量；excluded_ids - cannot-link 人物集合；conn - 事务连接。
-        返回值说明：List[FacePersonDBModel] - 按人物 ID 升序排列且具有有效质心的候选。
+        返回值说明：List[FacePersonDBModel] - 按人物 ID 升序排列且具有有效质心的候选，face_ratio 为平均脸型比例。
         """
         people: type = DBConstants.FacePerson
+        assignment: type = DBConstants.FacePersonAssignment
+        face: type = DBConstants.FaceEmbedding
+        file_index: type = DBConstants.FileIndex
         excluded: set[int] = excluded_ids or set()
-        rows: List[dict] = []
-        safe_limit: int = max(1, limit)
-        while len(rows) < safe_limit:
-            query: str = (
-                f"SELECT * FROM {people.TABLE_NAME} WHERE {people.COL_ID} > ? "
-                f"AND {people.COL_CENTROID} IS NOT NULL"
-            )
-            params: List[object] = [after_id]
-            if excluded:
-                placeholders: str = ','.join('?' for _ in excluded)
-                query += f" AND {people.COL_ID} NOT IN ({placeholders})"
-                params.extend(sorted(excluded))
-            remaining: int = safe_limit - len(rows)
-            query += f" ORDER BY {people.COL_ID} ASC LIMIT ?"
-            params.append(remaining)
-            batch: List[dict] = BaseDBProcessor._execute(
-                query, tuple(params), is_query=True, conn=conn
-            )
-            if not batch:
-                break
-            rows.extend(batch)
-            after_id = int(batch[-1][people.COL_ID])
-            if len(batch) < remaining:
-                break
+        query: str = (
+            f"SELECT p.*, stats.face_ratio FROM {people.TABLE_NAME} p "
+            f"LEFT JOIN (SELECT a.{assignment.COL_PERSON_ID} AS person_id, "
+            f"AVG(CASE WHEN fe.{face.COL_BBOX_HEIGHT} > 0 THEN "
+            f"fe.{face.COL_BBOX_WIDTH} * 1.0 / fe.{face.COL_BBOX_HEIGHT} ELSE 0 END) AS face_ratio "
+            f"FROM {assignment.TABLE_NAME} a INNER JOIN {face.TABLE_NAME} fe "
+            f"ON fe.{face.COL_ID} = a.{assignment.COL_FACE_ID} "
+            f"INNER JOIN {file_index.TABLE_NAME} f ON f.{file_index.COL_FILE_PATH} = fe.{face.COL_FILE_PATH} "
+            f"AND f.{file_index.COL_FILE_MD5} = fe.{face.COL_FILE_MD5} "
+            f"GROUP BY a.{assignment.COL_PERSON_ID}) stats ON stats.person_id = p.{people.COL_ID} "
+            f"WHERE p.{people.COL_ID} > ? AND p.{people.COL_CENTROID} IS NOT NULL"
+        )
+        params: List[object] = [after_id]
+        if excluded:
+            placeholders: str = ','.join('?' for _ in excluded)
+            query += f" AND p.{people.COL_ID} NOT IN ({placeholders})"
+            params.extend(sorted(excluded))
+        query += f" ORDER BY p.{people.COL_ID} ASC LIMIT ?"
+        params.append(max(1, limit))
+        rows: List[dict] = BaseDBProcessor._execute(
+            query, tuple(params), is_query=True, conn=conn
+        )
         return [FacePersonDBModel(**row) for row in rows]
 
     @staticmethod
@@ -166,9 +210,10 @@ class FacePeopleProcessor(BaseDBProcessor):
         """
         用途说明：新增或覆盖单张人脸的人物归属，保留人工来源语义。
         入参说明：face_id - 人脸 ID；person_id - 人物 ID；score - 余弦相似度；source - auto/manual；conn - 事务连接。
-        返回值说明：bool - 映射是否写入成功。
+        返回值说明：bool - 映射是否写入成功；人工来源同时确认目标人物。
         """
         assignment: type = DBConstants.FacePersonAssignment
+        people: type = DBConstants.FacePerson
         query: str = f"""
             INSERT INTO {assignment.TABLE_NAME} (
                 {assignment.COL_FACE_ID}, {assignment.COL_PERSON_ID}, {assignment.COL_SCORE},
@@ -184,6 +229,12 @@ class FacePeopleProcessor(BaseDBProcessor):
             BaseDBProcessor._execute(
                 query, (face_id, person_id, score, source), conn=tx
             )
+            if source == assignment.SOURCE_MANUAL:
+                BaseDBProcessor._execute(
+                    f"UPDATE {people.TABLE_NAME} SET {people.COL_IS_CONFIRMED} = 1, "
+                    f"{people.COL_UPDATED_AT} = CURRENT_TIMESTAMP WHERE {people.COL_ID} = ?",
+                    (person_id,), conn=tx
+                )
         return True
 
     @staticmethod
@@ -228,8 +279,25 @@ class FacePeopleProcessor(BaseDBProcessor):
         with (db_manager.transaction() if conn is None else nullcontext(conn)) as tx:
             affected: int = BaseDBProcessor._execute(
                 f"UPDATE {people.TABLE_NAME} SET {people.COL_NAME} = ?, "
-                f"{people.COL_UPDATED_AT} = CURRENT_TIMESTAMP WHERE {people.COL_ID} = ?",
+                f"{people.COL_IS_CONFIRMED} = 1, {people.COL_UPDATED_AT} = CURRENT_TIMESTAMP "
+                f"WHERE {people.COL_ID} = ?",
                 (name, person_id), conn=tx
+            )
+        return affected > 0
+
+    @staticmethod
+    def confirm_person(person_id: int, conn: Optional[sqlite3.Connection] = None) -> bool:
+        """
+        用途说明：将人物标记为已确认，通常由人工重命名或逐脸纠错触发。
+        入参说明：person_id - 人物 ID；conn - 可选外部事务连接。
+        返回值说明：bool - 人物存在并更新时返回 True。
+        """
+        people: type = DBConstants.FacePerson
+        with (db_manager.transaction() if conn is None else nullcontext(conn)) as tx:
+            affected: int = BaseDBProcessor._execute(
+                f"UPDATE {people.TABLE_NAME} SET {people.COL_IS_CONFIRMED} = 1, "
+                f"{people.COL_UPDATED_AT} = CURRENT_TIMESTAMP WHERE {people.COL_ID} = ?",
+                (person_id,), conn=tx
             )
         return affected > 0
 
@@ -246,11 +314,28 @@ class FacePeopleProcessor(BaseDBProcessor):
         file_index: type = DBConstants.FileIndex
         return f"""
             FROM {people.TABLE_NAME} p
-            INNER JOIN {assignment.TABLE_NAME} a ON a.{assignment.COL_PERSON_ID} = p.{people.COL_ID}
-            INNER JOIN {face.TABLE_NAME} fe ON fe.{face.COL_ID} = a.{assignment.COL_FACE_ID}
-            INNER JOIN {file_index.TABLE_NAME} f ON f.{file_index.COL_FILE_PATH} = fe.{face.COL_FILE_PATH}
-              AND f.{file_index.COL_FILE_MD5} = fe.{face.COL_FILE_MD5}
+            LEFT JOIN {assignment.TABLE_NAME} a ON a.{assignment.COL_PERSON_ID} = p.{people.COL_ID}
+            LEFT JOIN {face.TABLE_NAME} fe ON fe.{face.COL_ID} = a.{assignment.COL_FACE_ID}
+            LEFT JOIN {file_index.TABLE_NAME} f ON
+              ((f.{file_index.COL_FILE_PATH} = fe.{face.COL_FILE_PATH}
+                AND f.{file_index.COL_FILE_MD5} = fe.{face.COL_FILE_MD5})
+               OR EXISTS (SELECT 1 FROM {DBConstants.PhotoCategoryOverride.TABLE_NAME} o
+                  WHERE o.{DBConstants.PhotoCategoryOverride.COL_FILE_PATH} = f.{file_index.COL_FILE_PATH}
+                    AND o.{DBConstants.PhotoCategoryOverride.COL_FILE_MD5} = f.{file_index.COL_FILE_MD5}
+                    AND o.{DBConstants.PhotoCategoryOverride.COL_CATEGORY} = '{DBConstants.PhotoCategoryOverride.CATEGORY_PERSON}'
+                    AND o.{DBConstants.PhotoCategoryOverride.COL_PERSON_ID} = p.{people.COL_ID}))
             WHERE f.{file_index.COL_FILE_TYPE} = ? AND {file_index.active_condition('f')} {where_sql}
+              AND (fe.{face.COL_ID} IS NOT NULL OR EXISTS (
+                  SELECT 1 FROM {DBConstants.PhotoCategoryOverride.TABLE_NAME} o2
+                  WHERE o2.{DBConstants.PhotoCategoryOverride.COL_FILE_PATH} = f.{file_index.COL_FILE_PATH}
+                    AND o2.{DBConstants.PhotoCategoryOverride.COL_FILE_MD5} = f.{file_index.COL_FILE_MD5}
+                    AND o2.{DBConstants.PhotoCategoryOverride.COL_CATEGORY} = '{DBConstants.PhotoCategoryOverride.CATEGORY_PERSON}'
+                    AND o2.{DBConstants.PhotoCategoryOverride.COL_PERSON_ID} = p.{people.COL_ID}))
+              AND NOT EXISTS (SELECT 1 FROM {DBConstants.PhotoCategoryOverride.TABLE_NAME} o3
+                  WHERE o3.{DBConstants.PhotoCategoryOverride.COL_FILE_PATH} = f.{file_index.COL_FILE_PATH}
+                    AND o3.{DBConstants.PhotoCategoryOverride.COL_FILE_MD5} = f.{file_index.COL_FILE_MD5}
+                    AND (o3.{DBConstants.PhotoCategoryOverride.COL_CATEGORY} != '{DBConstants.PhotoCategoryOverride.CATEGORY_PERSON}'
+                         OR o3.{DBConstants.PhotoCategoryOverride.COL_PERSON_ID} != p.{people.COL_ID}))
         """
 
     @staticmethod
@@ -300,10 +385,11 @@ class FacePeopleProcessor(BaseDBProcessor):
         返回值说明：int - 可见人物总数。
         """
         people: type = DBConstants.FacePerson
+        file_index: type = DBConstants.FileIndex
         aggregate: str = FacePeopleProcessor._active_aggregate_sql()
         row: Optional[dict] = BaseDBProcessor._execute(
             f"SELECT COUNT(*) AS total FROM (SELECT p.{people.COL_ID} {aggregate} "
-            f"GROUP BY p.{people.COL_ID} HAVING COUNT(DISTINCT fe.file_path) > 0)",
+            f"GROUP BY p.{people.COL_ID} HAVING COUNT(DISTINCT f.{file_index.COL_FILE_PATH}) > 0)",
             (FileType.IMAGE.value,), is_query=True, fetch_one=True
         )
         return int(row['total']) if row else 0
@@ -318,9 +404,10 @@ class FacePeopleProcessor(BaseDBProcessor):
         """
         people: type = DBConstants.FacePerson
         face: type = DBConstants.FaceEmbedding
+        file_index: type = DBConstants.FileIndex
         aggregate: str = FacePeopleProcessor._active_aggregate_sql('AND p.id > ?')
         rows: List[dict] = BaseDBProcessor._execute(
-            f"SELECT p.*, COUNT(DISTINCT fe.{face.COL_FILE_PATH}) AS photo_count, "
+            f"SELECT p.*, COUNT(DISTINCT f.{file_index.COL_FILE_PATH}) AS photo_count, "
             f"COUNT(fe.{face.COL_ID}) AS face_count, MIN(fe.{face.COL_ID}) AS avatar_face_id "
             f"{aggregate} GROUP BY p.{people.COL_ID} "
             f"HAVING COUNT(DISTINCT fe.{face.COL_FILE_PATH}) > 0 "
@@ -343,12 +430,13 @@ class FacePeopleProcessor(BaseDBProcessor):
         """
         people: type = DBConstants.FacePerson
         face: type = DBConstants.FaceEmbedding
+        file_index: type = DBConstants.FileIndex
         aggregate: str = FacePeopleProcessor._active_aggregate_sql('AND p.id = ?')
         row: Optional[dict] = BaseDBProcessor._execute(
-            f"SELECT p.*, COUNT(DISTINCT fe.{face.COL_FILE_PATH}) AS photo_count, "
+            f"SELECT p.*, COUNT(DISTINCT f.{file_index.COL_FILE_PATH}) AS photo_count, "
             f"COUNT(fe.{face.COL_ID}) AS face_count, MIN(fe.{face.COL_ID}) AS avatar_face_id "
             f"{aggregate} GROUP BY p.{people.COL_ID} "
-            f"HAVING COUNT(DISTINCT fe.{face.COL_FILE_PATH}) > 0",
+            f"HAVING COUNT(DISTINCT f.{file_index.COL_FILE_PATH}) > 0",
             (FileType.IMAGE.value, person_id), is_query=True, fetch_one=True
         )
         if row is None:

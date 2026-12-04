@@ -17,7 +17,7 @@
 
     <main class="main-content photo-categories-main">
         <div class="photo-categories-container">
-            <!-- 分类目录：人物目录固定为第一项 -->
+            <!-- 分类目录：人物目录固定为第一项，猫与未检出目录复用相册浏览页 -->
             <section id="photo-category-directory" class="photo-category-section">
                 <h2 id="photo-category-title" class="photo-category-section-title" data-i18n="album.photo_categories_title"></h2>
                 <div class="photo-category-grid">
@@ -27,7 +27,25 @@
                             <span class="photo-category-name" data-i18n="album.people_directory"></span>
                             <span class="photo-category-description" data-i18n="album.people_directory_desc"></span>
                         </span>
-                        <span id="photo-category-people-count" class="photo-category-count hidden"></span>
+                        <span id="photo-category-people-count" class="photo-category-count" role="status" aria-live="polite"></span>
+                        <span class="photo-category-arrow theme-icon icon-chevron-right" aria-hidden="true"></span>
+                    </button>
+                    <button id="photo-category-cat" class="photo-category-card" type="button">
+                        <span class="photo-category-icon theme-icon icon-folder-open" aria-hidden="true"></span>
+                        <span class="photo-category-copy">
+                            <span class="photo-category-name" data-i18n="album.cat_directory"></span>
+                            <span class="photo-category-description" data-i18n="album.cat_directory_desc"></span>
+                        </span>
+                        <span id="photo-category-cat-count" class="photo-category-count" role="status" aria-live="polite"></span>
+                        <span class="photo-category-arrow theme-icon icon-chevron-right" aria-hidden="true"></span>
+                    </button>
+                    <button id="photo-category-undetected" class="photo-category-card" type="button">
+                        <span class="photo-category-icon theme-icon icon-folder-open" aria-hidden="true"></span>
+                        <span class="photo-category-copy">
+                            <span class="photo-category-name" data-i18n="album.undetected_directory"></span>
+                            <span class="photo-category-description" data-i18n="album.undetected_directory_desc"></span>
+                        </span>
+                        <span id="photo-category-undetected-count" class="photo-category-count" role="status" aria-live="polite"></span>
                         <span class="photo-category-arrow theme-icon icon-chevron-right" aria-hidden="true"></span>
                     </button>
                 </div>
@@ -73,7 +91,7 @@
     <script src="../common/header_toolbar/default/default_header_toolbar.js"></script>
 
     <!-- 页面逻辑 -->
-    <script src="photo_categories_request.js"></script>
-    <script src="photo_categories.js"></script>
+    <script src="photo_categories_request.js?v=20261128-1"></script>
+    <script src="photo_categories.js?v=20261128-1"></script>
 </body>
 </html>

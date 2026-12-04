@@ -18,6 +18,20 @@ const PhotoCategoriesRequest = {
     },
 
     /**
+     * 用途说明：获取人物、猫和未检出分类入口的有效照片数量。
+     * 入参说明：onSuccess (Function) - 成功回调，参数为 {person_photo_count, cat_photo_count, undetected_photo_count}；onError (Function) - 失败回调。
+     * 返回值说明：无
+     */
+    getCategoryCounts(onSuccess, onError) {
+        Request.get('/api/album/category/counts', {}, false)
+            .then(res => {
+                if (res.status === 'success') onSuccess(res.data);
+                else onError(res.message);
+            })
+            .catch(err => onError(err.message || I18nManager.t('common.network_error')));
+    },
+
+    /**
      * 用途说明：按人物 ID 游标分批获取人物目录，避免一次加载全部人物。
      * 入参说明：afterId (number) - 上一批最后一个人物 ID，0 表示第一批；limit (number) - 本批数量；
      *           onSuccess (Function) - 成功回调，参数为 {total, list, limit, sort_by, order}；onError (Function) - 失败回调。

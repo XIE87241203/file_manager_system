@@ -161,11 +161,58 @@ class _FaceIndexAdapter(FileIndexLifecycleAdapter):
         return FileIndexChangeResult(index_name=_FaceIndexAdapter.index_name, affected_rows=0)
 
 
-# 固定注册顺序：先主索引，再查重关系，最后人脸相关数据；避免运行时动态注册造成顺序不确定。
+class _PhotoCategoryOverrideAdapter(FileIndexLifecycleAdapter):
+    """
+    用途：人工照片分类适配器，负责移动时保留分类、永久删除时清理覆盖记录。
+    """
+
+    index_name: str = DBConstants.PhotoCategoryOverride.TABLE_NAME
+
+    @staticmethod
+    def move(changes: List[FileMoveInfo], conn: sqlite3.Connection) -> FileIndexChangeResult:
+        """
+        用途说明：文件移动或改名时同步人工分类路径。
+        入参说明：changes (List[FileMoveInfo]) - 路径变更列表；conn (sqlite3.Connection) - 事务连接。
+        返回值说明：FileIndexChangeResult - 人工分类更新行数。
+        """
+        affected_rows: int = FileIndexProcessor.update_photo_category_override_paths(changes, conn=conn)
+        return FileIndexChangeResult(index_name=_PhotoCategoryOverrideAdapter.index_name, affected_rows=affected_rows)
+
+    @staticmethod
+    def delete(file_paths: List[str], conn: sqlite3.Connection) -> FileIndexChangeResult:
+        """
+        用途说明：永久删除文件时清理人工分类，回收站操作不调用此方法。
+        入参说明：file_paths (List[str]) - 文件路径列表；conn (sqlite3.Connection) - 事务连接。
+        返回值说明：FileIndexChangeResult - 人工分类删除行数。
+        """
+        affected_rows: int = FileIndexProcessor.delete_photo_category_overrides(file_paths, conn=conn)
+        return FileIndexChangeResult(index_name=_PhotoCategoryOverrideAdapter.index_name, affected_rows=affected_rows)
+
+    @staticmethod
+    def recycle(file_paths: List[str], conn: sqlite3.Connection) -> FileIndexChangeResult:
+        """
+        用途说明：移入回收站时保留人工分类，恢复后继续生效。
+        入参说明：file_paths (List[str]) - 文件路径列表；conn (sqlite3.Connection) - 事务连接。
+        返回值说明：FileIndexChangeResult - 影响行数为 0。
+        """
+        return FileIndexChangeResult(index_name=_PhotoCategoryOverrideAdapter.index_name, affected_rows=0)
+
+    @staticmethod
+    def restore(file_paths: List[str], conn: sqlite3.Connection) -> FileIndexChangeResult:
+        """
+        用途说明：从回收站恢复时保留原人工分类。
+        入参说明：file_paths (List[str]) - 文件路径列表；conn (sqlite3.Connection) - 事务连接。
+        返回值说明：FileIndexChangeResult - 影响行数为 0。
+        """
+        return FileIndexChangeResult(index_name=_PhotoCategoryOverrideAdapter.index_name, affected_rows=0)
+
+
+# 固定注册顺序：主索引先执行，附属索引随后；人工分类独立于人脸识别结果保存。
 FILE_INDEX_LIFECYCLE_ADAPTERS: Tuple[FileIndexLifecycleAdapter, ...] = (
     _FileIndexAdapter(),
     _DuplicateIndexAdapter(),
-    _FaceIndexAdapter()
+    _FaceIndexAdapter(),
+    _PhotoCategoryOverrideAdapter()
 )
 
 

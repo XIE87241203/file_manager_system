@@ -1,12 +1,12 @@
 /**
- * 用途说明：相册设置页面 API 请求封装，负责缩略图设置、缩略图管理、新增文件自动生成缩略图、当前用户权限与人脸识别任务。
+ * 用途说明：相册设置页面 API 请求封装，负责缩略图设置、缩略图管理、新增文件自动生成缩略图、人物相似度、当前用户权限与人脸识别任务。
  * 每个方法均提供成功回调 (onSuccess) 与错误回调 (onError)。
  */
 const AlbumSettingRequest = {
     /**
      * 用途说明：获取相册设置。
      * 入参说明：
-     *   onSuccess (Function) - 成功回调，参数为 {thumbnail_dir, thumbnail_dir_effective, thumbnail_size, auto_thumbnail_generation, auto_face_recognition}。
+     *   onSuccess (Function) - 成功回调，参数为 {thumbnail_dir, thumbnail_dir_effective, thumbnail_size, auto_thumbnail_generation, auto_face_recognition, face_similarity_threshold}。
      *   onError (Function) - 失败回调，参数为错误信息。
      * 返回值说明：无
      */
@@ -36,17 +36,19 @@ const AlbumSettingRequest = {
     },
 
     /**
-     * 用途说明：更新相册缩略图设置、新增文件自动生成缩略图与自动人脸识别开关。
+     * 用途说明：更新相册缩略图设置、新增文件自动生成缩略图、自动人脸识别开关与人物相似度。
      * 入参说明：
      *   thumbnailDir (string) - 新的缩略图存储路径。
      *   thumbnailSize (number) - 缩略图最大边长（像素），较长边不超过此尺寸。
      *   autoThumbnailGeneration (boolean|null) - 建立索引发现新媒体时是否自动生成缩略图；null 表示不修改。
      *   autoFaceRecognition (boolean|null) - 新建索引发现新增图片时是否自动加入人脸识别队列；null 表示不修改。
+     *   faceSimilarityThreshold (number|null) - 人物自动匹配余弦相似度，范围 0.10 到 1.00；null 表示不修改。
      *   onSuccess (Function) - 成功回调，参数为更新后的设置对象。
      *   onError (Function) - 失败回调，参数为错误信息。
      * 返回值说明：无
      */
-    updateSettings(thumbnailDir, thumbnailSize, autoThumbnailGeneration, autoFaceRecognition, onSuccess, onError) {
+    updateSettings(thumbnailDir, thumbnailSize, autoThumbnailGeneration, autoFaceRecognition,
+                   faceSimilarityThreshold, onSuccess, onError) {
         const payload = {
             thumbnail_dir: thumbnailDir,
             thumbnail_size: thumbnailSize
@@ -56,6 +58,9 @@ const AlbumSettingRequest = {
         }
         if (typeof autoFaceRecognition === 'boolean') {
             payload.auto_face_recognition = autoFaceRecognition;
+        }
+        if (typeof faceSimilarityThreshold === 'number' && Number.isFinite(faceSimilarityThreshold)) {
+            payload.face_similarity_threshold = faceSimilarityThreshold;
         }
         Request.post('/api/album/settings', payload, {}, false)
             .then(res => {

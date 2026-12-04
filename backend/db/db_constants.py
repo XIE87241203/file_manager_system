@@ -3,7 +3,7 @@ class DBConstants:
     用途：数据库表名及列名常量类，统一管理所有数据库结构相关的硬编码字符串
     """
 
-    DB_VERSION: int = 27  # 当前数据库版本，升级至 27 以支持照片人物分类
+    DB_VERSION: int = 30  # 当前数据库版本，升级至 30 以保存人工照片分类结果
 
     class VersionInfo:
         """用途：version_info 表相关的常量"""
@@ -173,6 +173,7 @@ class DBConstants:
         COL_FILE_MD5: str = 'file_md5'
         COL_PIPELINE_VERSION: str = 'pipeline_version'
         COL_FACE_COUNT: str = 'face_count'
+        COL_CAT_COUNT: str = 'cat_count'
         COL_PROCESSED_AT: str = 'processed_at'
 
     class FaceRecognitionQueue:
@@ -206,8 +207,21 @@ class DBConstants:
         COL_NAME: str = 'name'
         COL_CENTROID: str = 'centroid'
         COL_SAMPLE_COUNT: str = 'sample_count'
+        COL_IS_CONFIRMED: str = 'is_confirmed'
         COL_CREATED_AT: str = 'created_at'
         COL_UPDATED_AT: str = 'updated_at'
+
+    class PhotoCategoryOverride:
+        """用途：人工照片分类覆盖表相关的常量，用于修正人物、猫和未检出分类。"""
+        TABLE_NAME: str = 'photo_category_overrides'
+        COL_FILE_PATH: str = 'file_path'
+        COL_FILE_MD5: str = 'file_md5'
+        COL_CATEGORY: str = 'category'
+        COL_PERSON_ID: str = 'person_id'
+        COL_UPDATED_AT: str = 'updated_at'
+        CATEGORY_PERSON: str = 'person'
+        CATEGORY_CAT: str = 'cat'
+        CATEGORY_UNDETECTED: str = 'undetected'
 
     class FacePersonAssignment:
         """用途：人脸与人物映射表相关的常量（每人脸最多归属一个人物）。"""

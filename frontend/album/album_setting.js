@@ -1,5 +1,5 @@
 /**
- * 用途说明：相册设置页逻辑，负责缩略图设置、新增文件自动生成缩略图、缩略图管理与人脸识别任务的状态和操作。
+ * 用途说明：相册设置页逻辑，负责缩略图设置、新增文件自动生成缩略图、缩略图管理、人物相似度与人脸识别任务的状态和操作。
  * 模块划分：State（状态）、UIController（DOM 操作）、API（接口封装）、App（入口）。
  */
 
@@ -11,6 +11,7 @@ const State = {
     autoThumbnailGeneration: false,
     canManageThumbnails: false,
     autoFaceRecognition: false,
+    faceSimilarityThreshold: 0.55,
     thumbnailSizeOptions: [128, 256, 512, 1024, 2048],
     thumbnailUsage: {
         status: 'idle', // idle 初始 / loading 统计中 / success 统计完成 / failed 统计失败
@@ -70,12 +71,15 @@ const API = {
      * 入参说明：thumbnailDir (string) - 缩略图路径；thumbnailSize (number) - 缩略图最大边长；
      *           autoThumbnailGeneration (boolean|null) - 新增文件自动生成缩略图开关；
      *           autoFaceRecognition (boolean|null) - 自动识别新增图片开关；
+     *           faceSimilarityThreshold (number|null) - 人物自动匹配相似度；
      *           onSuccess (Function) - 成功回调；onError (Function) - 失败回调。
      * 返回值说明：无
      */
-    saveSettings(thumbnailDir, thumbnailSize, autoThumbnailGeneration, autoFaceRecognition, onSuccess, onError) {
+    saveSettings(thumbnailDir, thumbnailSize, autoThumbnailGeneration, autoFaceRecognition,
+                 faceSimilarityThreshold, onSuccess, onError) {
         AlbumSettingRequest.updateSettings(
-            thumbnailDir, thumbnailSize, autoThumbnailGeneration, autoFaceRecognition, onSuccess, onError
+            thumbnailDir, thumbnailSize, autoThumbnailGeneration, autoFaceRecognition,
+            faceSimilarityThreshold, onSuccess, onError
         );
     },
 
@@ -195,7 +199,9 @@ const UIController = {
         HeaderToolbar.init({
             title: I18nManager.t('album.setting_title'),
             backCallback: () => window.history.back(),
-            showBack: true
+            showBack: true,
+            menuIcon: '/common/themes/light/icons/save_icon.svg',
+            menuCallback: () => App.saveSettings()
         });
         // 顶部栏生成后挂载统一当前任务入口，便于在本页查看缩略图队列剩余数量
         CurrentTasksApp.start();
@@ -206,13 +212,13 @@ const UIController = {
             autoThumbnailCheckbox: document.getElementById('auto-thumbnail-generation'),
             effectiveValue: document.getElementById('thumbnail-dir-effective'),
             thumbnailUsageValue: document.getElementById('thumbnail-usage-value'),
-            saveBtn: document.getElementById('btn-save-album-setting'),
             generateThumbnailsBtn: document.getElementById('btn-generate-thumbnails'),
             generateThumbnailsLabel: document.getElementById('generate-thumbnails-label'),
             clearThumbnailsBtn: document.getElementById('btn-clear-thumbnails'),
             clearThumbnailsLabel: document.getElementById('clear-thumbnails-label'),
             faceCard: document.getElementById('face-recognition-card'),
             autoFaceCheckbox: document.getElementById('auto-face-recognition'),
+            faceSimilarityInput: document.getElementById('face-similarity-threshold'),
             faceStatusText: document.getElementById('face-status-text'),
             faceRemainingCount: document.getElementById('face-remaining-count'),
             faceSavedCount: document.getElementById('face-saved-count'),
@@ -230,7 +236,7 @@ const UIController = {
 
     /**
      * 用途说明：回填设置数据到界面。
-     * 入参说明：data (Object) - {thumbnail_dir, thumbnail_dir_effective, thumbnail_size, auto_thumbnail_generation, auto_face_recognition}。
+     * 入参说明：data (Object) - {thumbnail_dir, thumbnail_dir_effective, thumbnail_size, auto_thumbnail_generation, auto_face_recognition, face_similarity_threshold}。
      * 返回值说明：无
      */
     renderSettings(data) {
@@ -240,8 +246,13 @@ const UIController = {
         State.thumbnailSize = Number(data.thumbnail_size);
         State.autoThumbnailGeneration = data.auto_thumbnail_generation === true;
         State.autoFaceRecognition = data.auto_face_recognition === true;
+        State.faceSimilarityThreshold = Number(data.face_similarity_threshold);
         if (!Number.isInteger(State.thumbnailSize) || State.thumbnailSize <= 0) {
             State.thumbnailSize = 256;
+        }
+        if (!Number.isFinite(State.faceSimilarityThreshold)
+            || State.faceSimilarityThreshold < 0.10 || State.faceSimilarityThreshold > 1.00) {
+            State.faceSimilarityThreshold = 0.55;
         }
         if (this.elements.dirInput) this.elements.dirInput.value = State.configuredDir;
         if (this.elements.effectiveValue) this.elements.effectiveValue.textContent = State.effectiveDir || '--';
@@ -252,6 +263,10 @@ const UIController = {
         if (this.elements.autoFaceCheckbox) {
             this.elements.autoFaceCheckbox.checked = State.autoFaceRecognition;
             this.elements.autoFaceCheckbox.disabled = !State.faceRecognition.canManage || State.saving;
+        }
+        if (this.elements.faceSimilarityInput) {
+            this.elements.faceSimilarityInput.value = String(State.faceSimilarityThreshold);
+            this.elements.faceSimilarityInput.disabled = !State.faceRecognition.canManage || State.saving;
         }
         this.renderThumbnailSizeOptions();
     },
@@ -307,18 +322,20 @@ const UIController = {
     },
 
     /**
-     * 用途说明：设置保存按钮的忙碌状态，避免重复提交。
+     * 用途说明：设置保存状态，避免重复提交。
      * 入参说明：saving (boolean) - 是否保存中。
      * 返回值说明：无
      */
     setSaving(saving) {
         State.saving = saving;
-        if (this.elements.saveBtn) this.elements.saveBtn.disabled = saving;
         if (this.elements.autoThumbnailCheckbox) {
             this.elements.autoThumbnailCheckbox.disabled = saving || !State.canManageThumbnails;
         }
         if (this.elements.autoFaceCheckbox) {
             this.elements.autoFaceCheckbox.disabled = saving || !State.faceRecognition.canManage;
+        }
+        if (this.elements.faceSimilarityInput) {
+            this.elements.faceSimilarityInput.disabled = saving || !State.faceRecognition.canManage;
         }
         this.renderThumbnailActionButtons();
     },
@@ -408,6 +425,9 @@ const UIController = {
         }
         if (this.elements.autoFaceCheckbox) {
             this.elements.autoFaceCheckbox.disabled = !canManage || State.saving;
+        }
+        if (this.elements.faceSimilarityInput) {
+            this.elements.faceSimilarityInput.disabled = !canManage || State.saving;
         }
         if (State.faceRecognition.lastStatus) this.renderFaceStatus(State.faceRecognition.lastStatus);
     },
@@ -506,13 +526,11 @@ const App = {
     },
 
     /**
-     * 用途说明：绑定相册设置保存、缩略图管理与人脸识别操作事件。
+     * 用途说明：绑定缩略图管理与人脸识别操作事件；保存由顶部工具栏菜单触发。
      * 入参说明：无
      * 返回值说明：无
      */
     bindEvents() {
-        const saveBtn = UIController.elements.saveBtn;
-        if (saveBtn) saveBtn.onclick = () => this.saveSettings();
         if (UIController.elements.generateThumbnailsBtn) {
             UIController.elements.generateThumbnailsBtn.onclick = () => this.handleGenerateThumbnails();
         }
@@ -565,7 +583,7 @@ const App = {
     },
 
     /**
-     * 用途说明：校验并保存缩略图存储路径、最大边长、新增文件自动生成缩略图与自动人脸识别开关。
+     * 用途说明：校验并保存缩略图存储路径、最大边长、新增文件自动生成缩略图、自动人脸识别开关与人物相似度。
      * 入参说明：无
      * 返回值说明：无
      */
@@ -583,6 +601,16 @@ const App = {
             Toast.show(I18nManager.t('album.thumbnail_size_invalid'));
             return;
         }
+        const faceSimilarityThreshold = State.faceRecognition.canManage
+            ? Number(UIController.elements.faceSimilarityInput
+                ? UIController.elements.faceSimilarityInput.value : State.faceSimilarityThreshold)
+            : null;
+        if (faceSimilarityThreshold !== null
+            && (!Number.isFinite(faceSimilarityThreshold)
+                || faceSimilarityThreshold < 0.10 || faceSimilarityThreshold > 1.00)) {
+            Toast.show(I18nManager.t('album.face_similarity_invalid'));
+            return;
+        }
 
         UIController.setSaving(true);
         const autoThumbnailGeneration = State.canManageThumbnails
@@ -591,15 +619,16 @@ const App = {
         const autoFaceRecognition = State.faceRecognition.canManage
             ? Boolean(UIController.elements.autoFaceCheckbox && UIController.elements.autoFaceCheckbox.checked)
             : null;
-        API.saveSettings(value, thumbnailSize, autoThumbnailGeneration, autoFaceRecognition, (data) => {
-            UIController.setSaving(false);
-            UIController.renderSettings(data);
-            this.loadThumbnailUsage();
-            Toast.show(I18nManager.t('album.save_success'));
-        }, (msg) => {
-            UIController.setSaving(false);
-            Toast.show(msg || I18nManager.t('album.save_failed'));
-        });
+        API.saveSettings(value, thumbnailSize, autoThumbnailGeneration, autoFaceRecognition,
+            faceSimilarityThreshold, (data) => {
+                UIController.setSaving(false);
+                UIController.renderSettings(data);
+                this.loadThumbnailUsage();
+                Toast.show(I18nManager.t('album.save_success'));
+            }, (msg) => {
+                UIController.setSaving(false);
+                Toast.show(msg || I18nManager.t('album.save_failed'));
+            });
     },
 
     /**

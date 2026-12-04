@@ -1,6 +1,14 @@
 from dataclasses import dataclass, field
 from typing import List, Optional
 
+
+# 人物自动匹配的默认余弦相似度，与当前正式数据校准值保持一致
+DEFAULT_FACE_SIMILARITY_THRESHOLD: float = 0.55
+# 相似度过低会把不同人物大量合并，因此限制可配置范围
+MIN_FACE_SIMILARITY_THRESHOLD: float = 0.10
+MAX_FACE_SIMILARITY_THRESHOLD: float = 1.00
+
+
 @dataclass
 class UserData:
     """
@@ -63,6 +71,8 @@ class AlbumSettings:
     auto_thumbnail_generation: bool = False
     # 开启后，新建索引发现的新增图片会自动去重加入人脸识别队列
     auto_face_recognition: bool = False
+    # 人物自动匹配的余弦相似度阈值；越高越容易拆分，越低越容易合并，仅影响后续分组
+    face_similarity_threshold: float = DEFAULT_FACE_SIMILARITY_THRESHOLD
 
 
 @dataclass

@@ -1,6 +1,40 @@
 {
   "entries": [
     {
+      "version": "1.1.5",
+      "date": "2026-12-04",
+      "highlights": [
+        {
+          "zh": "相册新增“照片分类”，分为人物、猫和未检出三个入口，每个入口直接显示包含的照片数量；人物目录支持重命名和逐张纠错。",
+          "en": "Added Photo Categories to the album with People, Cats, and Undetected entries, each showing its photo count. People folders can be renamed and corrected photo by photo."
+        },
+        {
+          "zh": "新增猫识别和未检出筛选；猫与未检出照片也能整张改到人物、猫或未检出，人工选择优先于自动识别。",
+          "en": "Added cat detection and an Undetected filter. Cats and Undetected photos can also be reassigned as a whole to People, Cats, or Undetected, with manual choices taking priority over automatic results."
+        },
+        {
+          "zh": "改进人脸筛选和人物分组，过滤太小、模糊、侧脸、动物遮挡等无效人脸，减少不同人物混在一起的情况。",
+          "en": "Improved face filtering and people grouping by rejecting tiny, blurry, profile, animal-covered, and other invalid faces, reducing mixed-up people groups."
+        },
+        {
+          "zh": "相册和文件管理统一媒体预览，支持选择、下载、查看详情和前后切换；文件名悬停可预览缩略图，缺少缩略图时自动加入统一生成队列。",
+          "en": "Albums and File Management now share one media preview with selection, download, details, and previous/next navigation. Hovering a filename previews its thumbnail, and missing thumbnails automatically join the shared generation queue."
+        },
+        {
+          "zh": "相册设置可调整人物相似度并管理人脸识别；修复手机照片缩略图方向和照片分类页返回首页的问题。",
+          "en": "Album Settings can adjust people similarity and manage face recognition. Fixed rotated phone-photo thumbnails and returning from Photo Categories to Home."
+        },
+        {
+          "zh": "数据库升级只新增人物、猫和人工分类所需的空表与空列，不扫描文件；已有照片自动识别、纠错和移动、回收、删除后的分类结果都能正确保留或清理。",
+          "en": "Database upgrades only add empty tables and columns for people, cats, and manual categories without scanning files. Existing photo recognition, corrections, moves, recycling, and deletion now preserve or clean up category results correctly."
+        }
+      ],
+      "rebuild_index_notice": {
+        "zh": "本次升级无需重建文件索引。旧照片要在相册设置点击“开始识别”，按新方案重新识别后，才能得到猫分类和改进后的人物分组；人工分类可立即使用。",
+        "en": "No file index rebuild is required. To get cat categories and improved people groups for existing photos, use Start Recognition in Album Settings to reprocess them with the new pipeline. Manual categories are available immediately."
+      }
+    },
+    {
       "version": "1.1.4",
       "date": "2026-11-27",
       "highlights": [

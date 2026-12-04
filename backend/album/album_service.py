@@ -8,6 +8,7 @@ from backend.common.log_utils import LogUtils
 from backend.common.utils import Utils
 from backend.db.db_operations import DBOperations
 from backend.db.db_constants import DBConstants
+from backend.db.processor.file_index_processor import FileIndexProcessor
 from backend.file_repository.thumbnail.thumbnail_path_utils import ThumbnailPathUtils
 from backend.model.album_item_result import AlbumItemResult
 from backend.model.album_axis_item_result import AlbumAxisItemResult
@@ -17,6 +18,7 @@ from backend.model.db.album_axis_item_db_model import AlbumAxisItemDBModel
 from backend.model.db.file_index_db_model import FileIndexDBModel
 from backend.model.cursor_pagination_result import CursorPaginationResult
 from backend.model.thumbnail_usage_result import ThumbnailUsageResult
+from backend.model.photo_category_counts_result import PhotoCategoryCountsResult
 from backend.setting.setting_service import settingService
 
 
@@ -26,17 +28,27 @@ class AlbumService:
     职责：
         1. 查询图片/视频媒体列表（瀑布流分页 + 搜索）；
         2. 校验媒体文件并供下载/预览接口使用（缩略图生成统一由缩略图服务提供）；
-        3. 读写相册设置（缩略图存储路径、全系统缩略图最大边长、新增文件自动生成缩略图与自动人脸识别开关）。
+        3. 读写相册设置（缩略图存储路径、全系统缩略图最大边长、新增文件自动生成缩略图、自动人脸识别与人物相似度）。
     """
 
     # 相册只展示图片与视频两类媒体
     MEDIA_TYPES: List[str] = [FileType.IMAGE.value, FileType.VIDEO.value]
 
     @staticmethod
+    def get_photo_category_counts() -> PhotoCategoryCountsResult:
+        """
+        用途说明：获取照片分类页面人物、猫和未检出入口的有效照片数量。
+        入参说明：无。
+        返回值说明：PhotoCategoryCountsResult - 三个入口的照片数量。
+        """
+        return FileIndexProcessor.get_photo_category_counts()
+
+    @staticmethod
     def get_album_list(limit: int, sort_by: str, order_asc: bool,
                        search_query: str, file_type: str = '', last_path: str = '',
                        anchor_path: str = '', before_path: str = '',
-                       person_id: Optional[int] = None) -> CursorPaginationResult[AlbumItemResult]:
+                       person_id: Optional[int] = None,
+                       category: str = '') -> CursorPaginationResult[AlbumItemResult]:
         """
         用途说明：按媒体路径游标查询相册媒体列表，并将数据库模型转换为 API 返回数据。
         入参说明：
@@ -49,6 +61,7 @@ class AlbumService:
             anchor_path (str): 定位锚点路径，从该媒体开始包含式取数。
             before_path (str): 向上锚点路径，取该媒体之前最近一批数据。
             person_id (Optional[int]): 可选人物 ID，仅返回该人物的有效照片。
+            category (str): 可选照片分类，cat 表示含猫照片，undetected 表示无脸无猫照片。
         返回值说明：CursorPaginationResult[AlbumItemResult] - 不包含页码的相册游标分页结果。
         """
         safe_limit: int = min(500, max(1, limit))
@@ -61,7 +74,7 @@ class AlbumService:
 
         raw_result: CursorPaginationResult[FileIndexDBModel] = DBOperations.search_album_file_list(
             safe_limit, sort_by, order_asc, search_query, target_types,
-            last_path, anchor_path, before_path, person_id=person_id
+            last_path, anchor_path, before_path, person_id=person_id, category=category
         )
 
         items: List[AlbumItemResult] = []
@@ -99,7 +112,8 @@ class AlbumService:
     def get_axis(level: str, sort_by: str, order_asc: bool,
                  search_query: str, file_type: str = '',
                  year: str = '', month: int = 0,
-                 person_id: Optional[int] = None) -> AlbumAxisResult:
+                 person_id: Optional[int] = None,
+                 category: str = '') -> AlbumAxisResult:
         """
         用途说明：获取相册年份、月份、日期或文件名首字母轴及每组首条媒体路径。
         入参说明：
@@ -111,6 +125,7 @@ class AlbumService:
             year (str): 月份轴或日期轴所属年份。
             month (int): 日期轴所属月份。
             person_id (Optional[int]): 可选人物 ID，仅聚合该人物的有效照片。
+            category (str): 可选照片分类，cat 表示含猫照片，undetected 表示无脸无猫照片。
         返回值说明：AlbumAxisResult - 轴层级与有数据的分组项列表。
         """
         target_types: List[str] = AlbumService.MEDIA_TYPES
@@ -123,7 +138,7 @@ class AlbumService:
         axis_order_asc: bool = True if level == 'initial' else order_asc
         raw_items: List[AlbumAxisItemDBModel] = DBOperations.get_album_axis(
             level, axis_sort_by, axis_order_asc, search_query, target_types, year, month,
-            person_id=person_id
+            person_id=person_id, category=category
         )
         items: List[AlbumAxisItemResult] = [
             AlbumAxisItemResult(key=item.key, first_path=item.first_path, count=item.count)
@@ -154,11 +169,12 @@ class AlbumService:
     @staticmethod
     def get_settings() -> AlbumSettingsResult:
         """
-        用途说明：获取相册设置（缩略图存储路径、实际路径、全系统缩略图最大边长、新增文件自动生成缩略图与自动人脸识别开关）。
+        用途说明：获取相册设置（缩略图存储路径、实际路径、全系统缩略图最大边长、新增文件自动生成缩略图、自动人脸识别与人物相似度）。
         入参说明：无
         返回值说明：AlbumSettingsResult - 相册设置数据。
         """
         thumbnail_size: int = settingService.get_album_thumbnail_size()
+        face_similarity_threshold: float = settingService.get_album_face_similarity_threshold()
         auto_thumbnail_generation: bool = settingService.get_config().album.auto_thumbnail_generation
         if not isinstance(auto_thumbnail_generation, bool):
             auto_thumbnail_generation = False
@@ -170,7 +186,8 @@ class AlbumService:
             thumbnail_dir_effective=ThumbnailPathUtils.get_thumbnail_dir(),
             thumbnail_size=thumbnail_size,
             auto_thumbnail_generation=auto_thumbnail_generation,
-            auto_face_recognition=auto_face_recognition
+            auto_face_recognition=auto_face_recognition,
+            face_similarity_threshold=face_similarity_threshold
         )
 
     @staticmethod
@@ -207,15 +224,17 @@ class AlbumService:
     def update_settings(thumbnail_dir: str, operator_name: str,
                         thumbnail_size: Optional[int] = None,
                         auto_thumbnail_generation: Optional[bool] = None,
-                        auto_face_recognition: Optional[bool] = None) -> Optional[AlbumSettingsResult]:
+                        auto_face_recognition: Optional[bool] = None,
+                        face_similarity_threshold: Optional[float] = None) -> Optional[AlbumSettingsResult]:
         """
-        用途说明：更新缩略图存储路径、全系统缩略图最大边长、新增文件自动生成缩略图与自动人脸识别开关，并确保目录可用。
+        用途说明：更新缩略图存储路径、全系统缩略图最大边长、新增文件自动生成缩略图、自动人脸识别与人物相似度，并确保目录可用。
         入参说明：
             thumbnail_dir (str): 用户输入的路径（相对 data 目录或绝对路径），空值使用默认 thumb。
             operator_name (str): 操作人用户名，用于日志。
             thumbnail_size (Optional[int]): 全系统缩略图最大边长（像素），None 表示不修改；仅接受正整数。
             auto_thumbnail_generation (Optional[bool]): 新增文件自动生成缩略图开关，None 表示不修改；仅接受布尔值。
             auto_face_recognition (Optional[bool]): 自动识别新增图片开关，None 表示不修改；仅接受布尔值。
+            face_similarity_threshold (Optional[float]): 人物自动匹配余弦相似度，None 表示不修改；仅接受 0.10 到 1.00 的有限数字。
         返回值说明：Optional[AlbumSettingsResult] - 更新后的设置，失败返回 None。
         """
         if thumbnail_size is not None and (
@@ -227,6 +246,10 @@ class AlbumService:
             return None
         if auto_face_recognition is not None and not isinstance(auto_face_recognition, bool):
             LogUtils.error(t('album_auto_face_recognition_invalid', value=auto_face_recognition))
+            return None
+        if face_similarity_threshold is not None \
+                and not settingService.is_valid_face_similarity_threshold(face_similarity_threshold):
+            LogUtils.error(t('album_face_similarity_threshold_invalid', value=face_similarity_threshold))
             return None
 
         raw_value: str = (thumbnail_dir or "").strip() or ThumbnailPathUtils.DEFAULT_DIR_NAME
@@ -245,7 +268,7 @@ class AlbumService:
             LogUtils.error(t('album_thumbnail_dir_create_failed', path=raw_value, error=str(e)))
             return None
 
-        # 通过统一设置服务持久化存储路径、全系统缩略图尺寸与自动生成开关
+        # 通过统一设置服务持久化存储路径、全系统缩略图尺寸、自动生成开关与人物相似度
         album_settings: dict = {"thumbnail_dir": raw_value}
         if thumbnail_size is not None:
             album_settings["thumbnail_size"] = thumbnail_size
@@ -253,6 +276,8 @@ class AlbumService:
             album_settings["auto_thumbnail_generation"] = auto_thumbnail_generation
         if auto_face_recognition is not None:
             album_settings["auto_face_recognition"] = auto_face_recognition
+        if face_similarity_threshold is not None:
+            album_settings["face_similarity_threshold"] = float(face_similarity_threshold)
         updated: bool = settingService.update_settings(
             {"album": album_settings}, operator_name
         )

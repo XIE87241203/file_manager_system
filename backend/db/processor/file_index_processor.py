@@ -3,14 +3,18 @@ import sqlite3
 from contextlib import nullcontext
 from typing import Optional, List, Tuple, Dict, Set
 
+from backend.album.face_pipeline import PIPELINE_VERSION
+from backend.common.file_type_enum import FileType
 from backend.db.db_constants import DBConstants
 from backend.db.db_manager import db_manager
 from backend.db.processor.base_db_processor import BaseDBProcessor
 from backend.db.search_query_helper import SearchQueryHelper
 from backend.model.db.file_index_db_model import FileIndexDBModel
+from backend.model.db.photo_category_override_db_model import PhotoCategoryOverrideDBModel
 from backend.model.cursor_pagination_result import CursorPaginationResult
 from backend.model.db.album_axis_item_db_model import AlbumAxisItemDBModel
 from backend.model.pagination_result import PaginationResult
+from backend.model.photo_category_counts_result import PhotoCategoryCountsResult
 
 
 class FileIndexProcessor(BaseDBProcessor):
@@ -484,11 +488,212 @@ class FileIndexProcessor(BaseDBProcessor):
         )
 
     @staticmethod
+    def _album_category_filter(category: str, table_name: str,
+                               person_id: Optional[int] = None) -> Tuple[str, List[object]]:
+        """
+        用途说明：生成人物或照片分类过滤条件，人工分类优先于自动识别结果且不重复返回图片。
+        入参说明：
+            category (str) - 分类值，cat 表示含猫照片，undetected 表示无脸无猫照片。
+            table_name (str) - 文件索引表名或别名。
+            person_id (Optional[int]) - 可选人物 ID，与 category 互斥。
+        返回值说明：Tuple[str, List[object]] - SQL 条件与参数列表；无筛选时返回空条件。
+        """
+        if person_id is None and category not in ('cat', 'undetected'):
+            return '', []
+        state: type = DBConstants.FaceIndexState
+        file_index: type = DBConstants.FileIndex
+        override: type = DBConstants.PhotoCategoryOverride
+        override_match: str = (
+            f"SELECT 1 FROM {override.TABLE_NAME} o "
+            f"WHERE o.{override.COL_FILE_PATH} = {table_name}.{file_index.COL_FILE_PATH} "
+            f"AND o.{override.COL_FILE_MD5} = {table_name}.{file_index.COL_FILE_MD5}"
+        )
+        if person_id is not None:
+            assignment: type = DBConstants.FacePersonAssignment
+            face: type = DBConstants.FaceEmbedding
+            people: type = DBConstants.FacePerson
+            condition: str = (
+                f" AND (EXISTS ({override_match} AND o.{override.COL_CATEGORY} = ? "
+                f"AND o.{override.COL_PERSON_ID} = ?) OR (NOT EXISTS ({override_match}) "
+                f"AND EXISTS (SELECT 1 FROM {assignment.TABLE_NAME} a "
+                f"INNER JOIN {face.TABLE_NAME} fe ON fe.{face.COL_ID} = a.{assignment.COL_FACE_ID} "
+                f"INNER JOIN {people.TABLE_NAME} p ON p.{people.COL_ID} = a.{assignment.COL_PERSON_ID} "
+                f"WHERE a.{assignment.COL_PERSON_ID} = ? "
+                f"AND fe.{face.COL_FILE_PATH} = {table_name}.{file_index.COL_FILE_PATH} "
+                f"AND fe.{face.COL_FILE_MD5} = {table_name}.{file_index.COL_FILE_MD5})))"
+            )
+            return condition, [override.CATEGORY_PERSON, person_id, person_id]
+        result_condition: str
+        params: List[object] = ['image', category]
+        if category == 'undetected':
+            result_condition = (
+                f"AND s.{state.COL_PIPELINE_VERSION} = ? "
+                f"AND s.{state.COL_FACE_COUNT} = 0 "
+                f"AND s.{state.COL_CAT_COUNT} = 0"
+            )
+            params.append(PIPELINE_VERSION)
+        else:
+            result_condition = f"AND s.{state.COL_CAT_COUNT} > 0"
+        condition = (
+            f" AND {table_name}.{file_index.COL_FILE_TYPE} = ? "
+            f"AND (EXISTS ({override_match} AND o.{override.COL_CATEGORY} = ?) "
+            f"OR (NOT EXISTS ({override_match}) AND EXISTS ("
+            f"SELECT 1 FROM {state.TABLE_NAME} s "
+            f"WHERE s.{state.COL_FILE_PATH} = {table_name}.{file_index.COL_FILE_PATH} "
+            f"AND s.{state.COL_FILE_MD5} = {table_name}.{file_index.COL_FILE_MD5} "
+            f"{result_condition})))"
+        )
+        return condition, params
+
+    @staticmethod
+    def get_photo_category_counts() -> PhotoCategoryCountsResult:
+        """
+        用途说明：统计人物、猫和未检出入口的有效照片数，人工分类优先且多脸照片只计一次。
+        入参说明：无，仓库上下文由当前请求提供。
+        返回值说明：PhotoCategoryCountsResult - 三个分类的去重照片数量。
+        """
+        file_index: type = DBConstants.FileIndex
+        override: type = DBConstants.PhotoCategoryOverride
+        assignment: type = DBConstants.FacePersonAssignment
+        face: type = DBConstants.FaceEmbedding
+        people: type = DBConstants.FacePerson
+        table_name: str = file_index.TABLE_NAME
+        override_match: str = (
+            f"SELECT 1 FROM {override.TABLE_NAME} o "
+            f"WHERE o.{override.COL_FILE_PATH} = f.{file_index.COL_FILE_PATH} "
+            f"AND o.{override.COL_FILE_MD5} = f.{file_index.COL_FILE_MD5}"
+        )
+        base_where: str = (
+            f"f.{file_index.COL_FILE_TYPE} = ? AND {file_index.active_condition('f')}"
+        )
+        person_where: str = (
+            f"{base_where} AND (EXISTS ({override_match} AND o.{override.COL_CATEGORY} = ?) "
+            f"OR (NOT EXISTS ({override_match}) AND EXISTS (SELECT 1 "
+            f"FROM {assignment.TABLE_NAME} a "
+            f"INNER JOIN {face.TABLE_NAME} fe ON fe.{face.COL_ID} = a.{assignment.COL_FACE_ID} "
+            f"INNER JOIN {people.TABLE_NAME} p ON p.{people.COL_ID} = a.{assignment.COL_PERSON_ID} "
+            f"WHERE fe.{face.COL_FILE_PATH} = f.{file_index.COL_FILE_PATH} "
+            f"AND fe.{face.COL_FILE_MD5} = f.{file_index.COL_FILE_MD5})))"
+        )
+        cat_filter, cat_params = FileIndexProcessor._album_category_filter('cat', 'f')
+        undetected_filter, undetected_params = FileIndexProcessor._album_category_filter('undetected', 'f')
+        person_row: Optional[dict] = BaseDBProcessor._execute(
+            f"SELECT COUNT(*) AS total FROM {table_name} f WHERE {person_where}",
+            (FileType.IMAGE.value, override.CATEGORY_PERSON), is_query=True, fetch_one=True
+        )
+        cat_row: Optional[dict] = BaseDBProcessor._execute(
+            f"SELECT COUNT(*) AS total FROM {table_name} f WHERE {base_where}{cat_filter}",
+            (FileType.IMAGE.value, *cat_params), is_query=True, fetch_one=True
+        )
+        undetected_row: Optional[dict] = BaseDBProcessor._execute(
+            f"SELECT COUNT(*) AS total FROM {table_name} f WHERE {base_where}{undetected_filter}",
+            (FileType.IMAGE.value, *undetected_params), is_query=True, fetch_one=True
+        )
+        return PhotoCategoryCountsResult(
+            person_photo_count=int(person_row['total']) if person_row else 0,
+            cat_photo_count=int(cat_row['total']) if cat_row else 0,
+            undetected_photo_count=int(undetected_row['total']) if undetected_row else 0
+        )
+
+    @staticmethod
+    def get_photo_category_override(file_path: str) -> Optional[PhotoCategoryOverrideDBModel]:
+        """
+        用途说明：读取与当前文件索引 MD5 匹配的人工分类覆盖记录。
+        入参说明：file_path (str) - 当前仓库中的图片完整路径。
+        返回值说明：Optional[PhotoCategoryOverrideDBModel] - 有效人工分类；不存在或文件已变化时返回 None。
+        """
+        override: type = DBConstants.PhotoCategoryOverride
+        file_index: type = DBConstants.FileIndex
+        row: Optional[dict] = BaseDBProcessor._execute(
+            f"SELECT o.* FROM {override.TABLE_NAME} o "
+            f"INNER JOIN {file_index.TABLE_NAME} f ON f.{file_index.COL_FILE_PATH} = o.{override.COL_FILE_PATH} "
+            f"AND f.{file_index.COL_FILE_MD5} = o.{override.COL_FILE_MD5} "
+            f"WHERE o.{override.COL_FILE_PATH} = ?",
+            (file_path,), is_query=True, fetch_one=True
+        )
+        return PhotoCategoryOverrideDBModel(**row) if row else None
+
+    @staticmethod
+    def save_photo_category_override(file_path: str, file_md5: str, category: str,
+                                     person_id: Optional[int]) -> None:
+        """
+        用途说明：保存单张图片的人工分类，自动分类通过删除覆盖记录恢复。
+        入参说明：file_path (str) - 图片完整路径；file_md5 (str) - 当前内容标识；category (str) - person/cat/undetected/auto；person_id (Optional[int]) - 人物分类目标。
+        返回值说明：无
+        """
+        override: type = DBConstants.PhotoCategoryOverride
+        if category == 'auto':
+            BaseDBProcessor._execute(
+                f"DELETE FROM {override.TABLE_NAME} WHERE {override.COL_FILE_PATH} = ? "
+                f"AND {override.COL_FILE_MD5} = ?",
+                (file_path, file_md5)
+            )
+            return
+        BaseDBProcessor._execute(
+            f"INSERT INTO {override.TABLE_NAME} ({override.COL_FILE_PATH}, {override.COL_FILE_MD5}, "
+            f"{override.COL_CATEGORY}, {override.COL_PERSON_ID}, {override.COL_UPDATED_AT}) "
+            "VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP) "
+            "ON CONFLICT(file_path) DO UPDATE SET file_md5 = excluded.file_md5, "
+            "category = excluded.category, person_id = excluded.person_id, updated_at = CURRENT_TIMESTAMP",
+            (file_path, file_md5, category, person_id)
+        )
+
+    @staticmethod
+    def update_photo_category_override_paths(changes: List['FileMoveInfo'],
+                                             conn: Optional[sqlite3.Connection] = None) -> int:
+        """
+        用途说明：文件移动时同步迁移人工分类路径，保持分类结果不变。
+        入参说明：changes (List[FileMoveInfo]) - 文件路径变更列表；conn (Optional[sqlite3.Connection]) - 可选外部事务连接。
+        返回值说明：int - 更新的人工分类记录数。
+        """
+        override: type = DBConstants.PhotoCategoryOverride
+        affected: int = 0
+        context: nullcontext = nullcontext(conn) if conn is not None else db_manager.transaction()
+        with context as connection:
+            for change in changes:
+                if change.old_path == change.new_path:
+                    continue
+                BaseDBProcessor._execute(
+                    f"DELETE FROM {override.TABLE_NAME} WHERE {override.COL_FILE_PATH} = ?",
+                    (change.new_path,), conn=connection
+                )
+                affected += BaseDBProcessor._execute(
+                    f"UPDATE {override.TABLE_NAME} SET {override.COL_FILE_PATH} = ? "
+                    f"WHERE {override.COL_FILE_PATH} = ?",
+                    (change.new_path, change.old_path), conn=connection
+                )
+        return affected
+
+    @staticmethod
+    def delete_photo_category_overrides(file_paths: List[str],
+                                        conn: Optional[sqlite3.Connection] = None) -> int:
+        """
+        用途说明：永久删除文件时分批清理对应的人工分类记录。
+        入参说明：file_paths (List[str]) - 已删除文件的完整路径列表；conn (Optional[sqlite3.Connection]) - 可选外部事务连接。
+        返回值说明：int - 删除的人工分类记录数。
+        """
+        if not file_paths:
+            return 0
+        override: type = DBConstants.PhotoCategoryOverride
+        affected: int = 0
+        context: nullcontext = nullcontext(conn) if conn is not None else db_manager.transaction()
+        with context as connection:
+            for start in range(0, len(file_paths), 500):
+                batch: List[str] = file_paths[start:start + 500]
+                placeholders: str = ','.join('?' for _ in batch)
+                affected += BaseDBProcessor._execute(
+                    f"DELETE FROM {override.TABLE_NAME} WHERE {override.COL_FILE_PATH} IN ({placeholders})",
+                    tuple(batch), conn=connection
+                )
+        return affected
+
+    @staticmethod
     def get_album_paged_list(limit: int, sort_by: str, order: bool,
                              search_query: str, file_types: List[str],
                              last_path: str = '', anchor_path: str = '',
                              before_path: str = '',
-                             person_id: Optional[int] = None) -> CursorPaginationResult[FileIndexDBModel]:
+                             person_id: Optional[int] = None,
+                             category: str = '') -> CursorPaginationResult[FileIndexDBModel]:
         """
         用途说明：按媒体路径游标或锚点查询相册数据，排除回收站文件并按文件名搜索；
                    支持相册时间、文件名首字母与文件大小三种全局排序，不使用页码。
@@ -502,6 +707,7 @@ class FileIndexProcessor(BaseDBProcessor):
             anchor_path (str): 定位锚点路径，从该媒体开始包含式取数。
             before_path (str): 向上锚点路径，取该媒体之前最近一批数据。
             person_id (Optional[int]): 可选人物 ID，通过 EXISTS 过滤且不重复返回多脸照片。
+            category (str): 可选照片分类，cat 表示含猫图片，undetected 表示已识别但无脸无猫图片。
         返回值说明：CursorPaginationResult[FileIndexDBModel] - 不包含页码的游标分页结果对象。
         """
         table_name: str = DBConstants.FileIndex.TABLE_NAME
@@ -550,22 +756,11 @@ class FileIndexProcessor(BaseDBProcessor):
             placeholders: str = ','.join(['?'] * len(valid_types))
             where_sql += f" AND {DBConstants.FileIndex.COL_FILE_TYPE} IN ({placeholders})"
             query_params.extend(valid_types)
-        person_filter: str = ''
-        person_params: List[object] = []
-        if person_id is not None:
-            assignment: type = DBConstants.FacePersonAssignment
-            face: type = DBConstants.FaceEmbedding
-            people: type = DBConstants.FacePerson
-            person_filter = (
-                f" AND EXISTS (SELECT 1 FROM {assignment.TABLE_NAME} a "
-                f"INNER JOIN {face.TABLE_NAME} fe ON fe.{face.COL_ID} = a.{assignment.COL_FACE_ID} "
-                f"INNER JOIN {people.TABLE_NAME} p ON p.{people.COL_ID} = a.{assignment.COL_PERSON_ID} "
-                f"WHERE a.{assignment.COL_PERSON_ID} = ? AND fe.{face.COL_FILE_PATH} = {table_name}.{col_path} "
-                f"AND fe.{face.COL_FILE_MD5} = {table_name}.{DBConstants.FileIndex.COL_FILE_MD5})"
-            )
-            person_params.append(person_id)
-            where_sql += person_filter
-            query_params.extend(person_params)
+        category_filter, category_params = FileIndexProcessor._album_category_filter(
+            category, table_name, person_id=person_id
+        )
+        where_sql += category_filter
+        query_params.extend(category_params)
 
         count_query: str = f"SELECT COUNT(*) as total FROM {table_name} WHERE {where_sql}"
         total_res: Optional[dict] = BaseDBProcessor._execute(
@@ -583,10 +778,10 @@ class FileIndexProcessor(BaseDBProcessor):
             cursor_query: str = (
                 f"SELECT {primary_expression} AS cursor_primary, "
                 f"{col_name} AS cursor_name, {col_id} AS cursor_id "
-                f"FROM {table_name} WHERE {col_path} = ?{person_filter}"
+                f"FROM {table_name} WHERE {col_path} = ?{category_filter}"
             )
             cursor_row: Optional[dict] = BaseDBProcessor._execute(
-                cursor_query, (cursor_path, *person_params), is_query=True, fetch_one=True
+                cursor_query, (cursor_path, *category_params), is_query=True, fetch_one=True
             )
             if not cursor_row:
                 return CursorPaginationResult(
@@ -646,7 +841,8 @@ class FileIndexProcessor(BaseDBProcessor):
     def get_album_axis(level: str, sort_by: str, order: bool,
                        search_query: str, file_types: List[str],
                        year: str = '', month: int = 0,
-                       person_id: Optional[int] = None) -> List[AlbumAxisItemDBModel]:
+                       person_id: Optional[int] = None,
+                       category: str = '') -> List[AlbumAxisItemDBModel]:
         """
         用途说明：聚合相册年份、月份、日期或文件名首字母轴，并返回每组首条媒体路径。
         入参说明：
@@ -658,6 +854,7 @@ class FileIndexProcessor(BaseDBProcessor):
             year (str): 月份轴或日期轴所属年份。
             month (int): 日期轴所属月份。
             person_id (Optional[int]): 可选人物 ID，通过 EXISTS 过滤且不重复聚合多脸照片。
+            category (str): 可选照片分类，cat 表示含猫图片，undetected 表示已识别但无脸无猫图片。
         返回值说明：List[AlbumAxisItemDBModel] - 轴分组、首条路径和媒体数量。
         """
         table_name: str = DBConstants.FileIndex.TABLE_NAME
@@ -675,18 +872,13 @@ class FileIndexProcessor(BaseDBProcessor):
             placeholders: str = ','.join(['?'] * len(valid_types))
             where_sql += f" AND {DBConstants.FileIndex.COL_FILE_TYPE} IN ({placeholders})"
             query_params.extend(valid_types)
-        if person_id is not None:
-            assignment: type = DBConstants.FacePersonAssignment
-            face: type = DBConstants.FaceEmbedding
-            people: type = DBConstants.FacePerson
-            where_sql += (
-                f" AND EXISTS (SELECT 1 FROM {assignment.TABLE_NAME} a "
-                f"INNER JOIN {face.TABLE_NAME} fe ON fe.{face.COL_ID} = a.{assignment.COL_FACE_ID} "
-                f"INNER JOIN {people.TABLE_NAME} p ON p.{people.COL_ID} = a.{assignment.COL_PERSON_ID} "
-                f"WHERE a.{assignment.COL_PERSON_ID} = ? AND fe.{face.COL_FILE_PATH} = {table_name}.{col_path} "
-                f"AND fe.{face.COL_FILE_MD5} = {table_name}.{DBConstants.FileIndex.COL_FILE_MD5})"
-            )
-            query_params.append(person_id)
+        category_filter: str
+        category_params: List[object]
+        category_filter, category_params = FileIndexProcessor._album_category_filter(
+            category, table_name, person_id=person_id
+        )
+        where_sql += category_filter
+        query_params.extend(category_params)
 
         valid_time_sql: str = (
             f"(length(COALESCE({time_expression}, '')) >= 10 "

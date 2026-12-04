@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="../common/themes/dark/theme.css">
     <link rel="stylesheet" href="../common/header_toolbar/search/search_header_toolbar.css">
     <link rel="stylesheet" href="../common/current_tasks/current_tasks.css">
+    <link rel="stylesheet" href="../common/media_preview/media_preview.css">
     <link rel="stylesheet" href="album_browse.css">
 </head>
 <body class="album-browse-body">
@@ -131,25 +132,6 @@
         </div>
     </main>
 
-    <!-- 媒体预览弹窗 -->
-    <div id="album-preview-mask" class="album-preview-mask hidden">
-        <div class="album-preview-top">
-            <div id="album-preview-name" class="album-preview-name"></div>
-            <div class="album-preview-actions">
-                <button id="album-preview-select" class="album-preview-btn album-preview-btn-select" data-i18n-title="album.select_item" title=""><span class="theme-icon icon-check" aria-hidden="true"></span></button>
-                <span id="album-preview-selected-count" class="album-preview-selected-count hidden"></span>
-                <button id="album-preview-download" class="album-preview-btn album-preview-btn-download" data-i18n-title="album.download" title=""><span class="theme-icon icon-download" aria-hidden="true"></span></button>
-                <button id="album-preview-correct" class="album-preview-btn hidden" data-i18n-title="album.correct_open" title=""><span class="theme-icon icon-tools" aria-hidden="true"></span></button>
-                <button id="album-preview-delete" class="album-preview-btn album-preview-btn-danger" data-i18n-title="album.delete" title=""><span class="theme-icon icon-trash" aria-hidden="true"></span></button>
-                <button id="album-preview-detail" class="album-preview-btn" data-i18n-title="album.detail_open" title=""><span class="theme-icon icon-info" aria-hidden="true"></span></button>
-                <button id="album-preview-close" class="album-preview-btn" data-i18n-title="album.preview_close" title=""><span class="theme-icon icon-close" aria-hidden="true"></span></button>
-            </div>
-        </div>
-        <button id="album-preview-prev" class="album-preview-nav album-preview-prev" data-i18n-title="album.preview_prev" title=""><span class="theme-icon icon-chevron-left" aria-hidden="true"></span></button>
-        <div id="album-preview-body" class="album-preview-body"></div>
-        <button id="album-preview-next" class="album-preview-nav album-preview-next" data-i18n-title="album.preview_next" title=""><span class="theme-icon icon-chevron-right" aria-hidden="true"></span></button>
-    </div>
-
     <!-- 人脸纠错弹窗：逐个人脸选择归属人物，支持同一照片中的多张脸分别纠错 -->
     <div id="album-correction-mask" class="modal-mask album-correction-mask hidden" role="dialog" aria-modal="true" aria-labelledby="album-correction-title" aria-hidden="true">
         <div class="modal-content album-correction-dialog">
@@ -179,40 +161,52 @@
         </div>
     </div>
 
-    <!-- 媒体详情侧边栏：展示文件名、路径、拍摄时间、修改时间、大小与拍摄地点 -->
-    <aside id="album-detail-panel" class="album-detail-panel hidden">
-        <div id="album-detail-resize" class="album-detail-resize" data-i18n-title="album.detail_resize" title=""></div>
-        <div class="album-detail-header">
-            <h3 id="album-detail-title" class="album-detail-title" data-i18n="album.detail_title"></h3>
-            <button id="album-detail-close" class="album-detail-close" data-i18n-title="album.detail_close" title=""><span class="theme-icon icon-close" aria-hidden="true"></span></button>
+    <!-- 照片分类纠错弹窗：猫与未检出相册共用，无脸图片也可手动指定分类 -->
+    <div id="album-photo-correction-mask" class="modal-mask album-correction-mask album-photo-correction-mask hidden" role="dialog" aria-modal="true" aria-labelledby="album-photo-correction-title" aria-hidden="true">
+        <div class="modal-content album-correction-dialog album-photo-correction-dialog">
+            <div class="album-correction-header">
+                <h3 id="album-photo-correction-title" class="album-correction-title" data-i18n="album.category_correct_title"></h3>
+                <button id="album-photo-correction-close" class="album-correction-close" type="button" data-i18n-title="common.close" title=""><span class="theme-icon icon-close" aria-hidden="true"></span></button>
+            </div>
+            <p id="album-photo-correction-file-name" class="album-correction-file-name"></p>
+            <div class="album-photo-correction-preview">
+                <img id="album-photo-correction-preview-image" class="album-photo-correction-preview-image" alt="">
+            </div>
+            <p class="album-correction-hint" data-i18n="album.category_correct_hint"></p>
+            <p class="album-photo-correction-current">
+                <span data-i18n="album.category_correct_current"></span>
+                <span id="album-photo-correction-current"></span>
+            </p>
+            <div id="album-photo-correction-loading" class="album-correction-status" role="status" aria-live="polite">
+                <div class="album-loading-spinner" aria-hidden="true"></div>
+                <span data-i18n="common.loading"></span>
+            </div>
+            <div id="album-photo-correction-error" class="album-correction-status album-correction-error hidden" role="alert">
+                <span id="album-photo-correction-error-text"></span>
+                <button id="album-photo-correction-retry" class="btn-secondary-large" type="button" data-i18n="album.correct_retry"></button>
+            </div>
+            <div id="album-photo-correction-form" class="album-photo-correction-form hidden">
+                <label class="album-photo-correction-label" for="album-photo-correction-category" data-i18n="album.category_correct_label"></label>
+                <select id="album-photo-correction-category" class="input-field">
+                    <option value="person" data-i18n="album.people_directory"></option>
+                    <option value="cat" data-i18n="album.cat_directory"></option>
+                    <option value="undetected" data-i18n="album.undetected_directory"></option>
+                    <option value="auto" data-i18n="album.category_correct_auto"></option>
+                </select>
+                <div id="album-photo-correction-person-group" class="album-photo-correction-person-group">
+                    <label class="album-photo-correction-label" for="album-photo-correction-person" data-i18n="album.category_correct_person"></label>
+                    <select id="album-photo-correction-person" class="input-field"></select>
+                </div>
+                <div id="album-photo-correction-more" class="album-correction-more hidden">
+                    <button id="album-photo-correction-more-btn" class="btn-secondary-large" type="button" data-i18n="album.people_load_more"></button>
+                </div>
+            </div>
+            <div class="album-correction-footer">
+                <button id="album-photo-correction-cancel" class="btn-secondary-large flex-1" type="button" data-i18n="common.cancel"></button>
+                <button id="album-photo-correction-save" class="btn-primary-large flex-1" type="button" data-i18n="common.save" disabled></button>
+            </div>
         </div>
-        <dl class="album-detail-list">
-            <div class="album-detail-row">
-                <dt data-i18n="album.detail_name"></dt>
-                <dd id="album-detail-name"></dd>
-            </div>
-            <div class="album-detail-row">
-                <dt data-i18n="album.detail_path"></dt>
-                <dd id="album-detail-path"></dd>
-            </div>
-            <div class="album-detail-row">
-                <dt data-i18n="album.detail_capture_time"></dt>
-                <dd id="album-detail-capture-time"></dd>
-            </div>
-            <div class="album-detail-row">
-                <dt data-i18n="album.detail_mtime"></dt>
-                <dd id="album-detail-mtime"></dd>
-            </div>
-            <div class="album-detail-row">
-                <dt data-i18n="album.detail_size"></dt>
-                <dd id="album-detail-size"></dd>
-            </div>
-            <div class="album-detail-row">
-                <dt data-i18n="album.detail_location"></dt>
-                <dd id="album-detail-location"></dd>
-            </div>
-        </dl>
-    </aside>
+    </div>
 
     <!-- 多语言资源 -->
     <script src="../common/i18n/zh.js"></script>
@@ -228,10 +222,12 @@
     <script src="../common/header_toolbar/search/search_header_toolbar.js"></script>
     <script src="../common/current_tasks/current_tasks_request.js"></script>
     <script src="../common/current_tasks/current_tasks.js"></script>
+    <script src="../common/thumbnail_queue/thumbnail_queue.js"></script>
+    <script src="../common/media_preview/media_preview.js"></script>
 
     <!-- 页面逻辑 -->
     <script src="photo_categories_request.js"></script>
     <script src="album_browse_request.js"></script>
-    <script src="album_browse.js"></script>
+    <script src="album_browse.js?v=20261128-4"></script>
 </body>
 </html>

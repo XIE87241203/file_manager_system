@@ -19,6 +19,7 @@ from backend.model.db.pending_entry_file_db_model import PendingEntryFileDBModel
 from backend.model.db.video_feature_db_model import VideoFeatureDBModel
 from backend.model.duplicate_group_result import DuplicateGroupResult
 from backend.model.face_index_result import FaceIndexSummaryResult
+from backend.model.face_recognition_info import FaceCopyInfo
 from backend.model.file_move_info import FileMoveInfo
 from backend.model.cursor_pagination_result import CursorPaginationResult
 from backend.model.db.album_axis_item_db_model import AlbumAxisItemDBModel
@@ -179,7 +180,8 @@ class DBOperations:
                                search_query: str, file_types: List[str],
                                last_path: str = '', anchor_path: str = '',
                                before_path: str = '',
-                               person_id: Optional[int] = None) -> CursorPaginationResult[FileIndexDBModel]:
+                               person_id: Optional[int] = None,
+                               category: str = '') -> CursorPaginationResult[FileIndexDBModel]:
         """
         用途说明：按路径游标或锚点查询相册媒体文件（图片/视频）列表，排除回收站文件。
         入参说明：
@@ -192,18 +194,20 @@ class DBOperations:
             anchor_path (str): 定位锚点路径，从该媒体开始包含式取数。
             before_path (str): 向上锚点路径，取该媒体之前最近一批数据。
             person_id (Optional[int]): 可选人物 ID，仅返回该人物有效照片。
+            category (str): 可选照片分类，支持 cat（含猫照片）和 undetected（无脸无猫照片）。
         返回值说明：CursorPaginationResult[FileIndexDBModel] - 不包含页码的相册游标分页结果。
         """
         return processor_manager.file_index_processor.get_album_paged_list(
             limit, sort_by, order, search_query, file_types, last_path, anchor_path, before_path,
-            person_id=person_id
+            person_id=person_id, category=category
         )
 
     @staticmethod
     def get_album_axis(level: str, sort_by: str, order: bool,
                        search_query: str, file_types: List[str],
                        year: str = '', month: int = 0,
-                       person_id: Optional[int] = None) -> List[AlbumAxisItemDBModel]:
+                       person_id: Optional[int] = None,
+                       category: str = '') -> List[AlbumAxisItemDBModel]:
         """
         用途说明：按年、月、日或文件名首字母聚合相册轴数据。
         入参说明：
@@ -215,10 +219,12 @@ class DBOperations:
             year (str): 月份轴或日期轴所属年份。
             month (int): 日期轴所属月份，范围为 1-12。
             person_id (Optional[int]): 可选人物 ID，仅聚合该人物有效照片。
+            category (str): 可选照片分类，支持 cat（含猫照片）和 undetected（无脸无猫照片）。
         返回值说明：List[AlbumAxisItemDBModel] - 各轴分组及首条媒体路径。
         """
         return processor_manager.file_index_processor.get_album_axis(
-            level, sort_by, order, search_query, file_types, year, month, person_id=person_id
+            level, sort_by, order, search_query, file_types, year, month,
+            person_id=person_id, category=category
         )
 
     @staticmethod
@@ -408,22 +414,50 @@ class DBOperations:
         return processor_manager.face_data_processor.get_index_summary(pipeline_version)
 
     @staticmethod
+    def copy_duplicate_face_result(file_info: FileIndexDBModel, pipeline_version: str,
+                                   queue_id: Optional[int] = None,
+                                   queued_md5: Optional[str] = None) -> Optional[FaceCopyInfo]:
+        """
+        用途说明：继承当前仓库中同 MD5 且已按当前流水线处理图片的人脸、人物归属与猫分类结果。
+        入参说明：
+            file_info (FileIndexDBModel): 当前待处理图片索引。
+            pipeline_version (str): 当前人脸识别流水线版本。
+            queue_id (Optional[int]): 本次消费的队列主键。
+            queued_md5 (Optional[str]): 入队时的 MD5。
+        返回值说明：Optional[FaceCopyInfo] - 继承的人脸数和猫数量；None 表示没有可继承副本。
+        """
+        return processor_manager.face_data_processor.copy_duplicate_result(
+            file_info, pipeline_version, queue_id, queued_md5
+        )
+
+    @staticmethod
     def save_face_file_result(file_info: FileIndexDBModel, faces: List[FaceEmbeddingDBModel],
                               pipeline_version: str, queue_id: Optional[int] = None,
-                              queued_md5: Optional[str] = None) -> bool:
+                              queued_md5: Optional[str] = None,
+                              cat_count: int = 0) -> bool:
         """
-        用途说明：在同一事务内保存一张图片的全部人脸、人物归属、处理状态，并移除匹配的队列项。
+        用途说明：在同一事务内保存一张图片的全部人脸、人物归属、猫数量、处理状态，并移除匹配的队列项。
         入参说明：
             file_info (FileIndexDBModel): 图片索引记录。
             faces (List[FaceEmbeddingDBModel]): 图片中的全部人脸，一人一条。
             pipeline_version (str): 人脸模型与处理流水线版本。
             queue_id (Optional[int]): 本次消费的队列主键。
             queued_md5 (Optional[str]): 入队时的 MD5。
+            cat_count (int): 本次检测到的猫目标数量，默认 0。
         返回值说明：bool - 特征、人物归属、状态与匹配队列项是否在同一个事务中保存成功。
         """
         return processor_manager.face_data_processor.save_file_result(
-            file_info, faces, pipeline_version, queue_id, queued_md5
+            file_info, faces, pipeline_version, queue_id, queued_md5, cat_count=cat_count
         )
+
+    @staticmethod
+    def clear_outdated_auto_face_assignments() -> int:
+        """
+        用途说明：分批清除当前仓库旧流水线的自动人物归属，保留人工纠错样本。
+        入参说明：无；旧版本固定与当前人脸流水线版本比较。
+        返回值说明：int - 已清除的自动归属数量。
+        """
+        return processor_manager.face_people_processor.clear_outdated_auto_assignments()
 
     @staticmethod
     def cleanup_orphan_face_data() -> bool:

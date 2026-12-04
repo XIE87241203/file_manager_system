@@ -225,6 +225,16 @@
     font-size: 14px;
 }
 
+.photo-person-pending {
+    align-self: flex-start;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--color-warning-soft);
+    color: var(--color-warning-dark);
+    font-size: 11px;
+    line-height: 1.6;
+}
+
 .photo-person-stats {
     color: var(--color-text-muted);
     font-size: 12px;
@@ -281,7 +291,6 @@
         font-size: 24px;
     }
 
-    .photo-category-count,
     .photo-category-arrow {
         display: none;
     }

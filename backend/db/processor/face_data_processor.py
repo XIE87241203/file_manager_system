@@ -4,6 +4,7 @@ from typing import List, Optional, Tuple
 
 from backend.common.i18n_utils import t
 from backend.common.log_utils import LogUtils
+from backend.album.face_embedding_utils import FaceEmbeddingUtils
 from backend.album.face_people_service import FacePeopleService
 from backend.common.file_type_enum import FileType
 from backend.db.db_constants import DBConstants
@@ -16,6 +17,7 @@ from backend.model.db.face_file_index_state_db_model import FaceFileIndexStateDB
 from backend.model.db.face_queue_item_db_model import FaceQueueItemDBModel
 from backend.model.db.file_index_db_model import FileIndexDBModel
 from backend.model.face_index_result import FaceIndexSummaryResult
+from backend.model.face_recognition_info import FaceCopyInfo
 from backend.model.file_move_info import FileMoveInfo
 
 
@@ -309,17 +311,151 @@ class FaceDataProcessor:
         )
 
     @staticmethod
+    def copy_duplicate_result(file_info: FileIndexDBModel, pipeline_version: str,
+                              queue_id: Optional[int] = None,
+                              queued_md5: Optional[str] = None) -> Optional[FaceCopyInfo]:
+        """
+        用途说明：同 MD5 图片直接继承已处理副本的人脸、人物归属和猫分类，避免重复推理与重复建人。
+        入参说明：
+            file_info (FileIndexDBModel): 当前待处理图片索引。
+            pipeline_version (str): 当前人脸识别流水线版本。
+            queue_id (Optional[int]): 本次消费的队列主键。
+            queued_md5 (Optional[str]): 入队时的 MD5。
+        返回值说明：Optional[FaceCopyInfo] - 继承的人脸数和猫数量；没有副本时返回 None。
+        异常说明：事务或数据库操作失败时记录日志并抛出，由任务层计入失败数量。
+        """
+        state: type = DBConstants.FaceIndexState
+        face: type = DBConstants.FaceEmbedding
+        assignment: type = DBConstants.FacePersonAssignment
+        file_index: type = DBConstants.FileIndex
+        try:
+            with db_manager.transaction() as conn:
+                template_row: Optional[dict] = BaseDBProcessor._execute(
+                    f"SELECT s.{state.COL_FILE_PATH} AS template_path, "
+                    f"s.{state.COL_CAT_COUNT} AS cat_count FROM {state.TABLE_NAME} s "
+                    f"INNER JOIN {file_index.TABLE_NAME} f ON f.{file_index.COL_FILE_PATH} = s.{state.COL_FILE_PATH} "
+                    f"AND f.{file_index.COL_FILE_MD5} = s.{state.COL_FILE_MD5} "
+                    f"WHERE f.{file_index.COL_FILE_MD5} = ? AND s.{state.COL_PIPELINE_VERSION} = ? "
+                    f"AND s.{state.COL_FILE_PATH} != ? AND f.{file_index.COL_FILE_TYPE} = ? "
+                    f"AND {file_index.active_condition('f')} "
+                    f"ORDER BY s.{state.COL_PROCESSED_AT} DESC, s.{state.COL_FILE_PATH} ASC LIMIT 1",
+                    (file_info.file_md5, pipeline_version, file_info.file_path, FileType.IMAGE.value),
+                    is_query=True, fetch_one=True, conn=conn
+                )
+                if template_row is None:
+                    return None
+                template_path: str = str(template_row['template_path'])
+                template_cat_count: int = int(template_row['cat_count'] or 0)
+                template_faces: List[dict] = BaseDBProcessor._execute(
+                    f"SELECT fe.*, a.{assignment.COL_PERSON_ID} AS person_id, "
+                    f"a.{assignment.COL_SCORE} AS assignment_score, a.{assignment.COL_SOURCE} AS assignment_source "
+                    f"FROM {face.TABLE_NAME} fe LEFT JOIN {assignment.TABLE_NAME} a "
+                    f"ON a.{assignment.COL_FACE_ID} = fe.{face.COL_ID} "
+                    f"WHERE fe.{face.COL_FILE_PATH} = ? AND fe.{face.COL_PIPELINE_VERSION} = ? "
+                    f"ORDER BY fe.{face.COL_FACE_INDEX} ASC, fe.{face.COL_ID} ASC",
+                    (template_path, pipeline_version), is_query=True, conn=conn
+                )
+                if any(row['person_id'] is None for row in template_faces):
+                    return None
+
+                manual_faces: List[FaceEmbeddingDBModel] = FacePeopleProcessor.get_manual_faces_by_path(
+                    file_info.file_path, conn=conn
+                )
+                # 新流水线可能过滤旧脸并重排序号，因此按特征一对一匹配人工样本，不能直接沿用旧 face_index。
+                manual_by_index: dict[int, tuple[int, float]] = {}
+                used_template_indexes: set[int] = set()
+                for manual_face in manual_faces:
+                    manual_assignment: Optional[FacePersonAssignmentDBModel] = FacePeopleProcessor.get_assignment(
+                        int(manual_face.id or 0), conn=conn
+                    )
+                    if manual_assignment is None:
+                        continue
+                    best_index: Optional[int] = None
+                    best_score: float = -1.0
+                    for template_index, row in enumerate(template_faces):
+                        if template_index in used_template_indexes:
+                            continue
+                        score: float = FaceEmbeddingUtils.cosine(manual_face.embedding, row[face.COL_EMBEDDING])
+                        if score > best_score:
+                            best_score = score
+                            best_index = template_index
+                    if best_index is not None and best_score >= FacePeopleService.MANUAL_MATCH_THRESHOLD:
+                        manual_by_index[int(template_faces[best_index][face.COL_FACE_INDEX])] = (
+                            manual_assignment.person_id, float(manual_assignment.score)
+                        )
+                        used_template_indexes.add(best_index)
+
+                if not FaceDataProcessor.delete_by_path(file_info.file_path, conn=conn, remove_queue=False):
+                    raise RuntimeError(t('face_data_save_failed'))
+                copied_count: int = 0
+                affected_people: set[int] = set()
+                for row in template_faces:
+                    copied_count += 1
+                    cursor: sqlite3.Cursor = conn.execute(
+                        f"INSERT INTO {face.TABLE_NAME} ("
+                        f"{face.COL_FILE_PATH}, {face.COL_FILE_MD5}, {face.COL_FACE_INDEX}, "
+                        f"{face.COL_BBOX_X}, {face.COL_BBOX_Y}, {face.COL_BBOX_WIDTH}, {face.COL_BBOX_HEIGHT}, "
+                        f"{face.COL_CONFIDENCE}, {face.COL_EMBEDDING}, {face.COL_PIPELINE_VERSION}, "
+                        f"{face.COL_CREATED_AT}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
+                        (
+                            file_info.file_path, file_info.file_md5, int(row[face.COL_FACE_INDEX]),
+                            row[face.COL_BBOX_X], row[face.COL_BBOX_Y], row[face.COL_BBOX_WIDTH],
+                            row[face.COL_BBOX_HEIGHT], row[face.COL_CONFIDENCE], row[face.COL_EMBEDDING],
+                            pipeline_version
+                        )
+                    )
+                    template_face_index: int = int(row[face.COL_FACE_INDEX])
+                    manual_assignment: Optional[tuple[int, float]] = manual_by_index.get(template_face_index)
+                    person_id: int = manual_assignment[0] if manual_assignment is not None else int(row['person_id'])
+                    assignment_score: float = manual_assignment[1] if manual_assignment is not None \
+                        else float(row['assignment_score'])
+                    source: str = assignment.SOURCE_MANUAL if manual_assignment is not None \
+                        else str(row['assignment_source'])
+                    FacePeopleProcessor.save_assignment(
+                        int(cursor.lastrowid), person_id, assignment_score, source, conn=conn
+                    )
+                    affected_people.add(person_id)
+
+                state_query: str = f"""
+                    INSERT INTO {state.TABLE_NAME} (
+                        {state.COL_FILE_PATH}, {state.COL_FILE_MD5}, {state.COL_PIPELINE_VERSION},
+                        {state.COL_FACE_COUNT}, {state.COL_CAT_COUNT}, {state.COL_PROCESSED_AT}
+                    ) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                    ON CONFLICT({state.COL_FILE_PATH}) DO UPDATE SET
+                        {state.COL_FILE_MD5} = excluded.{state.COL_FILE_MD5},
+                        {state.COL_PIPELINE_VERSION} = excluded.{state.COL_PIPELINE_VERSION},
+                        {state.COL_FACE_COUNT} = excluded.{state.COL_FACE_COUNT},
+                        {state.COL_CAT_COUNT} = excluded.{state.COL_CAT_COUNT},
+                        {state.COL_PROCESSED_AT} = CURRENT_TIMESTAMP
+                """
+                BaseDBProcessor._execute(
+                    state_query,
+                    (file_info.file_path, file_info.file_md5, pipeline_version, copied_count, template_cat_count),
+                    conn=conn
+                )
+                FacePeopleProcessor.recalculate_people(affected_people, conn=conn)
+                if queue_id is not None and queued_md5 is not None:
+                    if not FaceDataProcessor.delete_queue_item(queue_id, queued_md5, conn=conn):
+                        raise RuntimeError(t('face_queue_delete_failed'))
+            return FaceCopyInfo(face_count=copied_count, cat_count=template_cat_count)
+        except Exception as e:
+            LogUtils.error(t('face_data_save_failed_log', path=file_info.file_path, error=str(e)))
+            raise
+
+    @staticmethod
     def save_file_result(file_info: FileIndexDBModel, faces: List[FaceEmbeddingDBModel],
                          pipeline_version: str, queue_id: Optional[int] = None,
-                         queued_md5: Optional[str] = None) -> bool:
+                         queued_md5: Optional[str] = None,
+                         cat_count: int = 0) -> bool:
         """
-        用途说明：原子替换单张图片的人脸特征与处理状态，无脸图片也写入完成状态。
+        用途说明：原子替换单张图片的人脸特征、猫数量与处理状态，无脸图片也写入完成状态。
         入参说明：
             file_info (FileIndexDBModel): 已识别的图片索引记录。
             faces (List[FaceEmbeddingDBModel]): 该图片识别出的全部人脸，一人一条。
             pipeline_version (str): 本次模型与处理流水线版本。
             queue_id (Optional[int]): 本次消费的队列主键；为空时表示直接识别。
             queued_md5 (Optional[str]): 入队时的 MD5，用于安全出队。
+            cat_count (int): 本次检测到的猫目标数量，默认 0。
         返回值说明：bool - 特征、状态与匹配队列项是否在同一个事务中保存成功。
         """
         try:
@@ -363,17 +499,18 @@ class FaceDataProcessor:
                 state_query: str = f"""
                     INSERT INTO {state.TABLE_NAME} (
                         {state.COL_FILE_PATH}, {state.COL_FILE_MD5}, {state.COL_PIPELINE_VERSION},
-                        {state.COL_FACE_COUNT}, {state.COL_PROCESSED_AT}
-                    ) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+                        {state.COL_FACE_COUNT}, {state.COL_CAT_COUNT}, {state.COL_PROCESSED_AT}
+                    ) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
                     ON CONFLICT({state.COL_FILE_PATH}) DO UPDATE SET
                         {state.COL_FILE_MD5} = excluded.{state.COL_FILE_MD5},
                         {state.COL_PIPELINE_VERSION} = excluded.{state.COL_PIPELINE_VERSION},
                         {state.COL_FACE_COUNT} = excluded.{state.COL_FACE_COUNT},
+                        {state.COL_CAT_COUNT} = excluded.{state.COL_CAT_COUNT},
                         {state.COL_PROCESSED_AT} = CURRENT_TIMESTAMP
                 """
                 BaseDBProcessor._execute(
                     state_query,
-                    (file_info.file_path, file_info.file_md5, pipeline_version, len(faces)),
+                    (file_info.file_path, file_info.file_md5, pipeline_version, len(faces), cat_count),
                     conn=conn
                 )
                 if queue_id is not None and queued_md5 is not None:

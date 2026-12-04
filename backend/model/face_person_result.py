@@ -27,6 +27,7 @@ class FacePersonResult:
     display_name: str
     photo_count: int
     face_count: int
+    is_confirmed: bool
     avatar_face_id: Optional[int]
     avatar_file_path: Optional[str]
     bbox_x: float
@@ -56,6 +57,9 @@ class FaceFileResult:
     """
     file_path: str
     faces: list['FaceFileFaceResult']
+    category: Optional[str] = None
+    person_id: Optional[int] = None
+    display_name: Optional[str] = None
 
 
 @dataclass
