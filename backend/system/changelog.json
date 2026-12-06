@@ -1,6 +1,36 @@
 {
   "entries": [
     {
+      "version": "1.1.7",
+      "date": "2026-12-06",
+      "highlights": [
+        {
+          "zh": "视频缩略图生成改为独立子进程执行，单个视频在 OpenCV/FFmpeg 原生层崩溃时不再导致整个文件管理服务退出，主进程会记录失败并继续处理后续文件。",
+          "en": "Video thumbnail generation now runs in a separate subprocess. A native OpenCV/FFmpeg crash on one video no longer terminates the whole service; the main process logs the failure and continues with the remaining files."
+        },
+        {
+          "zh": "修复视频缩略图写入成功后调用 VideoCapture.release() 或对象析构时触发 free(): invalid pointer 的问题。子进程完成写盘后直接退出，由操作系统回收原生资源，避免收尾阶段再次崩溃。",
+          "en": "Fixed free(): invalid pointer crashes when VideoCapture.release() or object destruction ran after a video thumbnail was written. The subprocess now exits immediately after writing, leaving native resources to the operating system instead of crashing during cleanup."
+        },
+        {
+          "zh": "视频缩略图子进程增加 120 秒超时、单线程解码和 2GB 地址空间限制；失败时日志会记录具体视频路径、子进程返回码和 stderr（包含原生崩溃堆栈），便于定位问题文件。",
+          "en": "The video thumbnail subprocess now has a 120-second timeout, single-threaded decoding, and a 2 GB address-space limit. On failure, logs include the exact video path, subprocess exit code, and stderr (including native crash stacks) for easier identification of problematic files."
+        },
+        {
+          "zh": "图片缩略图生成会显式释放解码后的像素缓冲，减少连续处理大图时对垃圾回收的依赖。",
+          "en": "Image thumbnail generation now explicitly releases decoded pixel buffers, reducing reliance on garbage collection when processing many large images."
+        },
+        {
+          "zh": "本次升级无需重建文件索引；要应用原生崩溃修复，请重新构建并启动 Docker 镜像。",
+          "en": "No file index rebuild is required. To apply the native-crash fix, rebuild and restart the Docker image."
+        }
+      ],
+      "rebuild_index_notice": {
+        "zh": "本次升级无需重建文件索引。要应用视频缩略图子进程隔离和原生崩溃修复，必须重新构建并启动 Docker 镜像；仅重启旧容器仍会使用旧代码。",
+        "en": "No file index rebuild is required. To apply the video thumbnail subprocess isolation and native-crash fix, rebuild and restart the Docker image; restarting an old container alone still runs the old code."
+      }
+    },
+    {
       "version": "1.1.6",
       "date": "2026-12-04",
       "highlights": [

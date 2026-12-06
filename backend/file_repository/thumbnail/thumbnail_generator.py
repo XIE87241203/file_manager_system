@@ -1,11 +1,12 @@
 import os
+import subprocess
+import sys
 import threading
 from collections import deque
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Deque, Dict, Iterator, List, Optional, Set, Tuple
 
-import cv2
 from PIL import Image, ImageOps
 
 from backend.common.i18n_utils import t
@@ -54,6 +55,10 @@ class ThumbnailGenerator:
     _generation_by_repo: Dict[int, int] = {}  # 停止时递增，用于取消暂停等待中的已取出任务
     # 缩略图格式标记：旧缓存未携带该标记，访问时会自动重建以应用 EXIF 方向修正
     THUMBNAIL_FORMAT_MARKER: bytes = b"file_manager_thumbnail_v2"
+    # 视频缩略图子进程脚本路径与单文件超时时间
+    VIDEO_WORKER_PATH: str = os.path.join(os.path.dirname(__file__), 'video_thumbnail_worker.py')
+    VIDEO_WORKER_TIMEOUT_SECONDS: float = 120.0
+    VIDEO_WORKER_ERROR_MAX_LENGTH: int = 4000
     # 缩略图生成与清空互斥锁：清空目录时等待正在生成的任务完成
     _generate_now_lock = threading.Lock()
 
@@ -226,23 +231,24 @@ class ThumbnailGenerator:
             return False
 
     @staticmethod
-    def _mark_thumbnail_file(thumbnail_path: str) -> None:
+    def _mark_thumbnail_file(thumbnail_path: str) -> bool:
         """
         用途说明：在不重新编码 JPEG 的前提下写入缩略图格式标记，供旧缓存识别使用。
         入参说明：thumbnail_path (str) - 已生成的 JPEG 缩略图绝对路径。
-        返回值说明：无；文件不是有效 JPEG 时直接返回，由调用方按原流程处理。
+        返回值说明：bool - 成功写入标记返回 True；文件不是有效 JPEG 时返回 False。
         """
         marker: bytes = ThumbnailGenerator.THUMBNAIL_FORMAT_MARKER
         comment_segment: bytes = b'\xff\xfe' + (len(marker) + 2).to_bytes(2, 'big') + marker
         with open(thumbnail_path, 'r+b') as thumbnail_file:
             if thumbnail_file.read(2) != b'\xff\xd8':
-                return
+                return False
             thumbnail_file.seek(2)
             remaining_data: bytes = thumbnail_file.read()
             thumbnail_file.seek(2)
             thumbnail_file.write(comment_segment)
             thumbnail_file.write(remaining_data)
             thumbnail_file.truncate()
+        return True
 
     def _worker(self) -> None:
         """
@@ -326,51 +332,30 @@ class ThumbnailGenerator:
         try:
             # 图片处理
             if Utils.is_image_file(file_path):
-                with Image.open(file_path) as img:
+                with Image.open(file_path) as source_image:
                     # 先应用 EXIF 方向再缩放，确保缩略图像素与相册显示方向一致
-                    img = ImageOps.exif_transpose(img)
-                    img.thumbnail((size, size))
-                    if img.mode != 'RGB':
-                        img = img.convert('RGB')
-                    img.save(tmp_path, "JPEG", comment=self.THUMBNAIL_FORMAT_MARKER)
+                    image: Image.Image = ImageOps.exif_transpose(source_image)
+                    try:
+                        image.thumbnail((size, size))
+                        if image.mode != 'RGB':
+                            converted_image: Image.Image = image.convert('RGB')
+                            if image is not source_image:
+                                image.close()
+                            image = converted_image
+                        image.save(tmp_path, "JPEG", comment=self.THUMBNAIL_FORMAT_MARKER)
+                    finally:
+                        # 显式释放解码后的像素缓冲，避免连续生成大图时依赖 GC 延迟回收
+                        if image is not source_image:
+                            image.close()
                 os.replace(tmp_path, thumb_path)
                 return file_path, thumb_path
 
-            # 视频处理 (通过 OpenCV 提取中间帧)
+            # 视频处理：在独立子进程中调用 OpenCV 提取中间帧，隔离原生解码崩溃
             elif Utils.is_video_file(file_path):
-                cap = cv2.VideoCapture(file_path)
-                try:
-                    if not cap.isOpened():
-                        return file_path, None
-
-                    # 获取视频总帧数
-                    frame_count: int = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-                    # 计算中间帧位置，如果帧数获取失败则默认为 0
-                    middle_frame_index: int = max(0, frame_count // 2)
-
-                    # 设置跳转到中间帧
-                    cap.set(cv2.CAP_PROP_POS_FRAMES, middle_frame_index)
-                    success, frame = cap.read()
-
-                    # 兜底逻辑：如果中间帧读取失败，尝试读取第一帧
-                    if not success and middle_frame_index > 0:
-                        cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-                        success, frame = cap.read()
-
-                    if success:
-                        h: int = frame.shape[0]
-                        w: int = frame.shape[1]
-                        scale: float = size / max(h, w)
-                        new_h: int = int(h * scale)
-                        new_w: int = int(w * scale)
-                        resized = cv2.resize(frame, (new_w, new_h))
-                        if not cv2.imwrite(tmp_path, resized):
-                            return file_path, None
-                        self._mark_thumbnail_file(tmp_path)
-                        os.replace(tmp_path, thumb_path)
-                        return file_path, thumb_path
-                finally:
-                    cap.release()
+                if self._generate_video_thumbnail(file_path, tmp_path, size):
+                    os.replace(tmp_path, thumb_path)
+                    return file_path, thumb_path
+                return file_path, None
         except Exception as e:
             LogUtils.error(t('thumb_gen_error_log', path=file_path, error=str(e)))
         finally:
@@ -382,3 +367,72 @@ class ThumbnailGenerator:
                     LogUtils.error(t('thumb_gen_delete_failed_log', path=tmp_path, error=str(e)))
 
         return file_path, None
+
+    def _generate_video_thumbnail(self, file_path: str, tmp_path: str, size: int) -> bool:
+        """
+        用途说明：启动独立子进程生成视频缩略图，子进程原生崩溃时只记录失败，不影响主服务。
+        入参说明：
+            file_path (str) - 源视频绝对路径。
+            tmp_path (str) - 缩略图临时文件绝对路径。
+            size (int) - 缩略图最大边长。
+        返回值说明：bool - 子进程成功生成并写入格式标记时返回 True，否则返回 False。
+        """
+        # 子进程只处理当前视频，单线程解码并带超时，避免异常视频长期占用资源
+        environment: Dict[str, str] = os.environ.copy()
+        environment['PYTHONIOENCODING'] = 'utf-8'
+        environment['OMP_NUM_THREADS'] = '1'
+        environment['OPENCV_FOR_THREADS_NUM'] = '1'
+        environment['OPENCV_FFMPEG_CAPTURE_OPTIONS'] = 'threads;1'
+        command: List[str] = [
+            sys.executable, self.VIDEO_WORKER_PATH, file_path, tmp_path, str(size)
+        ]
+        creationflags: int = (
+            getattr(subprocess, 'CREATE_NO_WINDOW', 0) if os.name == 'nt' else 0
+        )
+        try:
+            completed: subprocess.CompletedProcess[str] = subprocess.run(
+                command,
+                capture_output=True,
+                text=True,
+                encoding='utf-8',
+                errors='replace',
+                timeout=self.VIDEO_WORKER_TIMEOUT_SECONDS,
+                check=False,
+                env=environment,
+                creationflags=creationflags
+            )
+        except subprocess.TimeoutExpired:
+            LogUtils.error(t(
+                'thumb_video_worker_timeout',
+                path=file_path,
+                timeout=int(self.VIDEO_WORKER_TIMEOUT_SECONDS)
+            ))
+            return False
+        except Exception as error:
+            LogUtils.error(t(
+                'thumb_video_worker_start_failed',
+                path=file_path,
+                error=str(error)
+            ))
+            return False
+
+        if completed.returncode != 0:
+            error_text: str = (completed.stderr or '').strip()
+            if not error_text:
+                error_text = t('thumb_video_worker_unknown_error')
+            error_text = error_text[-self.VIDEO_WORKER_ERROR_MAX_LENGTH:]
+            LogUtils.error(t(
+                'thumb_video_worker_failed',
+                path=file_path,
+                code=completed.returncode,
+                error=error_text
+            ))
+            return False
+
+        if not os.path.isfile(tmp_path) or os.path.getsize(tmp_path) <= 0:
+            LogUtils.error(t('thumb_video_worker_output_invalid', path=file_path))
+            return False
+        if not self._mark_thumbnail_file(tmp_path):
+            LogUtils.error(t('thumb_video_worker_output_invalid', path=file_path))
+            return False
+        return True

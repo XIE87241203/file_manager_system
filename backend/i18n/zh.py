@@ -236,6 +236,11 @@ TRANSLATIONS = {
     "thumb_gen_failed_log": "处理缩略图失败: {path}, 错误: {error}",
     "thumb_gen_delete_failed_log": "删除已存在的缩略图失败: {path}, 错误: {error}",
     "thumb_gen_error_log": "文件生成缩略图异常: {path}, 错误: {error}",
+    "thumb_video_worker_timeout": "视频缩略图生成超时: {path}, 已超过 {timeout} 秒",
+    "thumb_video_worker_start_failed": "无法启动视频缩略图子进程: {path}, 错误: {error}",
+    "thumb_video_worker_failed": "视频缩略图子进程异常退出: {path}, 返回码: {code}, 错误: {error}",
+    "thumb_video_worker_output_invalid": "视频缩略图子进程未生成有效文件: {path}",
+    "thumb_video_worker_unknown_error": "子进程未返回错误信息",
 
     # --- 查重 (Duplicate) ---
     "dup_task_started": "查重任务已启动",

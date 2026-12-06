@@ -236,6 +236,11 @@ TRANSLATIONS = {
     "thumb_gen_failed_log": "Failed to process thumbnail: {path}, Error: {error}",
     "thumb_gen_delete_failed_log": "Failed to delete existing thumbnail: {path}, Error: {error}",
     "thumb_gen_error_log": "Exception generating thumbnail for file: {path}, Error: {error}",
+    "thumb_video_worker_timeout": "Video thumbnail generation timed out: {path}, exceeded {timeout} seconds",
+    "thumb_video_worker_start_failed": "Failed to start video thumbnail subprocess: {path}, Error: {error}",
+    "thumb_video_worker_failed": "Video thumbnail subprocess exited abnormally: {path}, Code: {code}, Error: {error}",
+    "thumb_video_worker_output_invalid": "Video thumbnail subprocess did not generate a valid file: {path}",
+    "thumb_video_worker_unknown_error": "Subprocess returned no error details",
 
     # --- Duplicate ---
     "dup_task_started": "Duplicate check task started",
