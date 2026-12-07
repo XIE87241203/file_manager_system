@@ -702,6 +702,9 @@ TRANSLATIONS = {
     "face_person_not_found": "人物或人脸不存在，或没有有效照片",
     "face_person_get_success": "获取人物详情成功",
     "face_person_rename_success": "人物重命名成功",
+    "face_person_merge_success": "已合并到同名人物「{name}」",
+    "face_people_batch_rename_success": "人物分类批量重命名成功，共处理 {count} 个",
+    "face_people_batch_rename_failed_log": "人物分类批量重命名失败: {error}",
     "face_person_file_success": "获取图片人脸详情成功",
     "face_person_correct_success": "人脸归属纠错成功",
     "db_migrate_v27_success": "数据库已升级至版本 27，人物分类结构已就绪",
@@ -717,6 +720,8 @@ TRANSLATIONS = {
     "album_category_counts_failed": "获取照片分类数量失败",
     "album_category_counts_failed_log": "获取照片分类数量失败: {error}",
     "album_category_correct_success": "照片分类已更新",
+    "album_category_batch_correct_success": "已更新 {count} 张照片的分类",
+    "album_category_batch_correct_partial": "已更新 {updated} 张照片的分类，跳过 {skipped} 张无效照片",
     "album_category_correct_failed_log": "照片分类保存失败: {error}",
 
     # --- 服务控制脚本 (Service Control) ---

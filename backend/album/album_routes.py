@@ -23,11 +23,13 @@ from backend.model.db.file_index_db_model import FileIndexDBModel
 from backend.model.face_index_result import FaceTaskStatusResult
 from backend.model.face_person_result import (
     FaceFileResult,
+    FacePeopleBatchRenameResult,
     FacePeoplePageResult,
     FacePersonCorrectionResult,
     FacePersonResult,
 )
 from backend.model.photo_category_correction_result import PhotoCategoryCorrectionResult
+from backend.model.photo_category_batch_correction_result import PhotoCategoryBatchCorrectionResult
 from backend.model.photo_category_counts_result import PhotoCategoryCountsResult
 from backend.model.thumbnail_dispatch_result import ThumbnailDispatchResult
 from backend.model.thumbnail_usage_result import ThumbnailUsageResult
@@ -244,9 +246,9 @@ def get_album_person(person_id: int) -> Tuple[Any, int]:
 @token_required
 def rename_album_person() -> Tuple[Any, int]:
     """
-    用途说明：重命名人物，仅系统管理员或当前仓库管理员可操作。
+    用途说明：重命名人物，同名有效人物已存在时把当前人物合并到该人物；仅系统管理员或当前仓库管理员可操作。
     入参说明（JSON）：person_id (int) - 正整数人物 ID；name (str) - trim 后 1-50 个字符。
-    返回值说明：统一 JSON 响应，data 为更新后人物详情；参数非法 400，人物无有效照片 404，成员 403。
+    返回值说明：统一 JSON 响应，data 为更新或合并后保留人物详情（合并时 id 为保留人物 ID）；参数非法 400，人物无有效照片 404，成员 403。
     """
     if not _can_manage_face_people():
         return error_response(t('user_repo_admin_required'), 403)
@@ -263,7 +265,46 @@ def rename_album_person() -> Tuple[Any, int]:
     person: Optional[FacePersonResult] = FacePeopleService.rename_person(person_id, name)
     if person is None:
         return error_response(t('face_person_not_found'), 404)
-    return success_response(t('face_person_rename_success'), data=asdict(person))
+    # 返回人物 ID 与请求 ID 不同时表示已合并到同名人物，返回文案同步区分。
+    message_key: str = 'face_person_merge_success' if person.id != person_id else 'face_person_rename_success'
+    return success_response(t(message_key, name=person.display_name), data=asdict(person))
+
+
+@album_bp.route('/people/batch-rename', methods=['POST'])
+@token_required
+def batch_rename_album_people() -> Tuple[Any, int]:
+    """
+    用途说明：把多个人物分类统一重命名为同一名称，同名人物存在时自动合并；仅系统管理员或当前仓库管理员可操作。
+    入参说明（JSON）：person_ids (list[int]) - 1-200 个正整数人物 ID，允许重复；name (str) - trim 后 1-50 个字符。
+    返回值说明：统一 JSON 响应，data 为 {person: 保留人物详情, merged_ids: 被合并人物 ID 列表}；
+                 参数非法 400，人物无有效照片 404，成员 403。
+    """
+    if not _can_manage_face_people():
+        return error_response(t('user_repo_admin_required'), 403)
+    data: dict = request.get_json(silent=True) or {}
+    person_ids: object = data.get('person_ids')
+    name_value: object = data.get('name')
+    if not isinstance(person_ids, list) or not 1 <= len(person_ids) <= 200 \
+            or any(isinstance(item, bool) or not isinstance(item, int) or item <= 0 for item in person_ids):
+        return error_response(t('face_person_invalid_params'), 400)
+    if not isinstance(name_value, str):
+        return error_response(t('face_person_invalid_params'), 400)
+    name: str = name_value.strip()
+    if not 1 <= len(name) <= 50:
+        return error_response(t('face_person_invalid_params'), 400)
+    try:
+        result: Optional[FacePeopleBatchRenameResult] = FacePeopleService.batch_rename_people(
+            person_ids, name
+        )
+    except Exception as e:
+        LogUtils.error(t('face_people_batch_rename_failed_log', error=str(e)))
+        return error_response(t('face_person_operation_failed'), 500)
+    if result is None:
+        return error_response(t('face_person_not_found'), 404)
+    return success_response(
+        t('face_people_batch_rename_success', count=len(result.merged_ids) + 1),
+        data=asdict(result)
+    )
 
 
 @album_bp.route('/face/file', methods=['GET'])
@@ -336,6 +377,46 @@ def correct_album_photo_category() -> Tuple[Any, int]:
     if result is None:
         return error_response(t('album_media_not_found'), 404)
     return success_response(t('album_category_correct_success'), data=asdict(result))
+
+
+@album_bp.route('/category/correct-batch', methods=['POST'])
+@token_required
+def correct_album_photo_categories() -> Tuple[Any, int]:
+    """
+    用途说明：批量人工修改多张照片分类，跳过无效或已不存在的文件。
+    入参说明（JSON）：file_paths (List[str]) - 图片路径列表（最多 2000 条）；category (str) - person/cat/undetected/auto；person_id (int) - 人物分类时必填。
+    返回值说明：统一 JSON 响应，data 为 PhotoCategoryBatchCorrectionResult；参数非法 400，全部无效 404，成员 403。
+    """
+    if not _can_manage_face_people():
+        return error_response(t('user_repo_admin_required'), 403)
+    data: dict = request.get_json(silent=True) or {}
+    file_paths: object = data.get('file_paths')
+    category: object = data.get('category')
+    person_id: object = data.get('person_id')
+    if not isinstance(file_paths, list) or not file_paths or len(file_paths) > 2000 \
+            or any(not isinstance(item, str) or not item.strip() for item in file_paths):
+        return error_response(t('album_category_invalid'), 400)
+    if category not in ('person', 'cat', 'undetected', 'auto'):
+        return error_response(t('album_category_invalid'), 400)
+    if category == 'person' and (isinstance(person_id, bool) or not isinstance(person_id, int) or person_id <= 0):
+        return error_response(t('album_category_invalid'), 400)
+    if category != 'person' and person_id is not None:
+        return error_response(t('album_category_invalid'), 400)
+    try:
+        result: Optional[PhotoCategoryBatchCorrectionResult] = FacePeopleService.correct_photo_categories(
+            file_paths, str(category), person_id if category == 'person' else None
+        )
+    except Exception as e:
+        LogUtils.error(t('album_category_correct_failed_log', error=str(e)))
+        return error_response(t('face_person_operation_failed'), 500)
+    if result is None or result.updated_count <= 0:
+        return error_response(t('album_media_not_found'), 404)
+    if result.skipped_count > 0:
+        message: str = t('album_category_batch_correct_partial',
+                         updated=result.updated_count, skipped=result.skipped_count)
+    else:
+        message: str = t('album_category_batch_correct_success', count=result.updated_count)
+    return success_response(message, data=asdict(result))
 
 
 @album_bp.route('/face/avatar', methods=['GET'])

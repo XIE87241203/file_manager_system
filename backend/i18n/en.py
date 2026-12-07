@@ -702,6 +702,9 @@ TRANSLATIONS = {
     "face_person_not_found": "The person or face does not exist, or has no active photos",
     "face_person_get_success": "Person details retrieved successfully",
     "face_person_rename_success": "Person renamed successfully",
+    "face_person_merge_success": "Merged into existing person \"{name}\"",
+    "face_people_batch_rename_success": "Person categories batch renamed successfully; {count} processed",
+    "face_people_batch_rename_failed_log": "Failed to batch rename person categories: {error}",
     "face_person_file_success": "Image face details retrieved successfully",
     "face_person_correct_success": "Face assignment corrected successfully",
     "db_migrate_v27_success": "Database upgraded to version 27; people classification schema is ready",
@@ -717,6 +720,8 @@ TRANSLATIONS = {
     "album_category_counts_failed": "Failed to retrieve photo category counts",
     "album_category_counts_failed_log": "Failed to retrieve photo category counts: {error}",
     "album_category_correct_success": "Photo category updated",
+    "album_category_batch_correct_success": "Updated the category of {count} photos",
+    "album_category_batch_correct_partial": "Updated {updated} photos and skipped {skipped} invalid photos",
     "album_category_correct_failed_log": "Failed to save photo category: {error}",
 
     # --- Service Control Scripts ---

@@ -1,6 +1,32 @@
 {
   "entries": [
     {
+      "version": "1.1.8",
+      "date": "2026-12-07",
+      "highlights": [
+        {
+          "zh": "人物分类重命名时，如果新名称已经有同名人物，会自动合并到该人物，照片归属和分类记录一起迁移，不再留下两套同名分类。",
+          "en": "When a person category is renamed to an existing name, it now merges into that person automatically, including photo assignments and classification records, so duplicate same-name categories no longer remain."
+        },
+        {
+          "zh": "相册浏览支持多选图片统一纠错：勾选多张图片后，可以一次把它们的分类改为人物、猫、未检出或自动识别。无效或已不存在的图片会自动跳过，并提示成功与跳过数量。",
+          "en": "Album browsing now supports multi-select correction: select multiple photos and change them all at once to People, Cats, Undetected, or Automatic. Invalid or missing files are skipped automatically, with updated and skipped counts shown."
+        },
+        {
+          "zh": "照片分类的人物目录支持多选重命名：管理员可以勾选多个人物，统一填写一个新名称并自动合并为一个分类，一次最多选择 200 个。",
+          "en": "The People directory in Photo Categories now supports multi-select rename: administrators can select up to 200 people, enter one new name, and merge them into a single category."
+        },
+        {
+          "zh": "本次升级无需重建文件索引。",
+          "en": "No file index rebuild is required for this update."
+        }
+      ],
+      "rebuild_index_notice": {
+        "zh": "本次升级无需重建文件索引，更新并重启服务即可。",
+        "en": "No file index rebuild is required. Update and restart the service to apply this release."
+      }
+    },
+    {
       "version": "1.1.7",
       "date": "2026-12-06",
       "highlights": [

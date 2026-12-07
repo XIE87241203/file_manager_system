@@ -60,6 +60,14 @@
                     </button>
                     <span id="photo-people-total" class="photo-people-total" role="status" aria-live="polite"></span>
                 </div>
+                <!-- 多选操作栏：仓库管理员勾选人物卡片后显示批量重命名入口 -->
+                <div id="photo-people-selection-bar" class="photo-people-selection-bar hidden">
+                    <span id="photo-people-selected-count" class="photo-people-selected-count" role="status" aria-live="polite"></span>
+                    <div class="photo-people-selection-actions">
+                        <button id="photo-people-batch-rename" class="photo-people-action-primary" type="button" data-i18n="album.people_batch_rename_action"></button>
+                        <button id="photo-people-clear-selection" class="photo-people-action-secondary" type="button" data-i18n="album.people_clear_selection"></button>
+                    </div>
+                </div>
                 <div id="photo-people-grid" class="photo-people-grid"></div>
                 <div id="photo-people-loading" class="photo-people-status hidden" role="status" aria-live="polite">
                     <div class="album-loading-spinner" aria-hidden="true"></div>
@@ -92,7 +100,7 @@
     <script src="../common/header_toolbar/default/default_header_toolbar.js"></script>
 
     <!-- 页面逻辑 -->
-    <script src="photo_categories_request.js?v=20261128-1"></script>
-    <script src="photo_categories.js?v=20261128-1"></script>
+    <script src="photo_categories_request.js?v=20261207-1"></script>
+    <script src="photo_categories.js?v=20261207-1"></script>
 </body>
 </html>

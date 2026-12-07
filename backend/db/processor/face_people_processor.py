@@ -286,6 +286,76 @@ class FacePeopleProcessor(BaseDBProcessor):
         return affected > 0
 
     @staticmethod
+    def find_active_person_by_name(name: str, exclude_id: int,
+                                   conn: Optional[sqlite3.Connection] = None) -> Optional[FacePersonDBModel]:
+        """
+        用途说明：在人物目录可见人物中查找同名的其他有效人物，作为重命名合并目标。
+        入参说明：
+            name - 已 trim 且长度校验后的目标名称。
+            exclude_id - 需要排除的当前人物 ID，避免匹配自身。
+            conn - 可选事务连接。
+        返回值说明：Optional[FacePersonDBModel] - ID 最小的同名有效人物；无匹配时返回 None。
+        """
+        people: type = DBConstants.FacePerson
+        face: type = DBConstants.FaceEmbedding
+        aggregate: str = FacePeopleProcessor._active_aggregate_sql(
+            f'AND p.{people.COL_NAME} = ? AND p.{people.COL_ID} <> ?'
+        )
+        row: Optional[dict] = BaseDBProcessor._execute(
+            f"SELECT p.* {aggregate} GROUP BY p.{people.COL_ID} "
+            f"HAVING COUNT(DISTINCT fe.{face.COL_FILE_PATH}) > 0 "
+            f"ORDER BY p.{people.COL_ID} ASC LIMIT 1",
+            (FileType.IMAGE.value, name, exclude_id), is_query=True, fetch_one=True, conn=conn
+        )
+        return FacePersonDBModel(**row) if row else None
+
+    @staticmethod
+    def merge_people(source_id: int, target_id: int, name: str,
+                     conn: Optional[sqlite3.Connection] = None) -> bool:
+        """
+        用途说明：把源人物的全部人脸归属与人物分类覆盖迁移到目标人物，更新目标名称后删除源人物。
+        入参说明：
+            source_id - 被合并的源人物 ID。
+            target_id - 保留的同名目标人物 ID。
+            name - 合并后目标人物使用的新名称（已 trim 且长度校验）。
+            conn - 可选事务连接；传入时参与外层事务。
+        返回值说明：bool - 源和目标均存在且迁移完成时返回 True，否则不做任何修改并返回 False。
+        """
+        people: type = DBConstants.FacePerson
+        assignment: type = DBConstants.FacePersonAssignment
+        override: type = DBConstants.PhotoCategoryOverride
+        if source_id <= 0 or target_id <= 0 or source_id == target_id:
+            return False
+        with (db_manager.transaction() if conn is None else nullcontext(conn)) as tx:
+            if FacePeopleProcessor.get_person(source_id, conn=tx) is None \
+                    or FacePeopleProcessor.get_person(target_id, conn=tx) is None:
+                return False
+            BaseDBProcessor._execute(
+                f"UPDATE {assignment.TABLE_NAME} SET {assignment.COL_PERSON_ID} = ? "
+                f"WHERE {assignment.COL_PERSON_ID} = ?",
+                (target_id, source_id), conn=tx
+            )
+            BaseDBProcessor._execute(
+                f"UPDATE {override.TABLE_NAME} SET {override.COL_PERSON_ID} = ?, "
+                f"{override.COL_UPDATED_AT} = CURRENT_TIMESTAMP "
+                f"WHERE {override.COL_PERSON_ID} = ? AND {override.COL_CATEGORY} = ?",
+                (target_id, source_id, override.CATEGORY_PERSON), conn=tx
+            )
+            BaseDBProcessor._execute(
+                f"UPDATE {people.TABLE_NAME} SET {people.COL_NAME} = ?, "
+                f"{people.COL_IS_CONFIRMED} = 1, {people.COL_UPDATED_AT} = CURRENT_TIMESTAMP "
+                f"WHERE {people.COL_ID} = ?",
+                (name, target_id), conn=tx
+            )
+            BaseDBProcessor._execute(
+                f"DELETE FROM {people.TABLE_NAME} WHERE {people.COL_ID} = ?",
+                (source_id,), conn=tx
+            )
+            # 迁移完成后按目标人物当前全部样本重算质心和样本数，确保后续自动聚类使用合并后的特征。
+            FacePeopleProcessor.recalculate_people([target_id], conn=tx)
+        return True
+
+    @staticmethod
     def confirm_person(person_id: int, conn: Optional[sqlite3.Connection] = None) -> bool:
         """
         用途说明：将人物标记为已确认，通常由人工重命名或逐脸纠错触发。

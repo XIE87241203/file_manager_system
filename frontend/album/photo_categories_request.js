@@ -66,6 +66,21 @@ const PhotoCategoriesRequest = {
     },
 
     /**
+     * 用途说明：批量重命名人物分类，名称去除首尾空格后须为 1～50 个字符；同名人物会自动合并。
+     * 入参说明：personIds (number[]) - 人物 ID 列表；name (string) - 新名称；
+     *           onSuccess (Function) - 成功回调，参数为 {person, merged_ids}；onError (Function) - 失败回调。
+     * 返回值说明：无
+     */
+    batchRenamePeople(personIds, name, onSuccess, onError) {
+        Request.post('/api/album/people/batch-rename', { person_ids: personIds, name }, {}, false)
+            .then(res => {
+                if (res.status === 'success') onSuccess(res.data);
+                else onError(res.message);
+            })
+            .catch(err => onError(err.message || I18nManager.t('common.network_error')));
+    },
+
+    /**
      * 用途说明：获取指定照片中已识别出的全部人脸及当前人物归属。
      * 入参说明：filePath (string) - 照片完整路径；onSuccess (Function) - 成功回调，参数为 {file_path, faces}；
      *           onError (Function) - 失败回调，参数为错误信息。

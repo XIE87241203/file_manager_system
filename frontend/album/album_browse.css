@@ -774,6 +774,19 @@ body.album-sidebar-resizing {
     overflow: hidden;
 }
 
+/* 批量照片分类纠错弹窗：统一设置多选照片的目标分类，不展示单张预览 */
+.album-batch-correction-dialog {
+    width: min(480px, 92vw);
+    max-width: 480px;
+}
+
+.album-batch-correction-count {
+    margin: 0 0 8px;
+    color: var(--color-text-primary);
+    font-size: 14px;
+    font-weight: 600;
+}
+
 /* 照片分类纠错弹窗：预览与原分类并列展示，分类与人物选择在表单区内完成 */
 .album-photo-correction-dialog {
     width: min(560px, 92vw);

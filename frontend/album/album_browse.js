@@ -29,6 +29,25 @@
  * @property {number} requestToken
  */
 
+/**
+ * 用途说明：描述批量照片分类纠错弹窗的完整状态。
+ * 属性说明：paths 为待纠错照片路径；selectedCategory/selectedPersonId 为用户待保存选择；
+ *           people/afterId/total/hasMore 管理人物下拉分页；requestToken 用于丢弃关闭弹窗后的过期响应。
+ * @typedef {Object} BatchCorrectionState
+ * @property {Array<string>} paths
+ * @property {string} selectedCategory
+ * @property {number} selectedPersonId
+ * @property {Array<Object>} people
+ * @property {number} afterId
+ * @property {number} total
+ * @property {boolean} hasMore
+ * @property {string} errorMessage
+ * @property {boolean} loading
+ * @property {boolean} loadingMore
+ * @property {boolean} saving
+ * @property {number} requestToken
+ */
+
 // --- 状态管理 ---
 const State = {
     pageSize: 50, // 每页加载数量：50～500，步长 10，仅在后续分页请求时生效
@@ -109,6 +128,21 @@ const State = {
         loadingMore: false,
         saving: false,
         requestToken: 0
+    },
+    /** @type {BatchCorrectionState} */
+    batchCorrection: {
+        paths: [], // 待批量纠错的照片路径
+        selectedCategory: 'auto', // 批量纠错目标分类
+        selectedPersonId: 0, // 人物分类的目标人物 ID
+        people: [], // 已加载的可选人物列表
+        afterId: 0, // 人物选项下一批游标
+        total: 0, // 人物选项总数
+        hasMore: true, // 是否还有未加载的人物选项
+        errorMessage: '', // 人物选项加载失败文案
+        loading: false, // 是否正在加载首批人物
+        loadingMore: false, // 是否正在加载更多人物选项
+        saving: false, // 是否正在提交批量纠错
+        requestToken: 0 // 请求代次，关闭弹窗后丢弃旧响应
     },
     sentinelObserver: null,
     topSentinelObserver: null,
@@ -248,6 +282,15 @@ const API = {
     },
 
     /**
+     * 用途说明：批量提交多张照片的分类纠错，人物分类必须同时提供目标人物 ID。
+     * 入参说明：payload (Object) - 批量分类纠错参数；onSuccess (Function) - 成功回调；onError (Function) - 失败回调。
+     * 返回值说明：无
+     */
+    correctPhotoCategoryBatch(payload, onSuccess, onError) {
+        AlbumBrowseRequest.correctPhotoCategoryBatch(payload, onSuccess, onError);
+    },
+
+    /**
      * 用途说明：加载纠错弹窗可选人物，按 ID 分批获取。
      * 入参说明：afterId (number) - 人物游标；onSuccess (Function) - 成功回调；onError (Function) - 失败回调。
      * 返回值说明：无
@@ -324,6 +367,7 @@ const UIController = {
             downloadSelectedBtn: document.getElementById('btn-download-selected'),
             deleteSelectedBtn: document.getElementById('btn-delete-selected'),
             cancelSelectionBtn: document.getElementById('btn-cancel-selection'),
+            correctSelectedBtn: document.getElementById('btn-correct-selected'),
             correctionMask: document.getElementById('album-correction-mask'),
             correctionFileName: document.getElementById('album-correction-file-name'),
             correctionClose: document.getElementById('album-correction-close'),
@@ -353,12 +397,28 @@ const UIController = {
             photoCorrectionMore: document.getElementById('album-photo-correction-more'),
             photoCorrectionMoreBtn: document.getElementById('album-photo-correction-more-btn'),
             photoCorrectionCancel: document.getElementById('album-photo-correction-cancel'),
-            photoCorrectionSave: document.getElementById('album-photo-correction-save')
+            photoCorrectionSave: document.getElementById('album-photo-correction-save'),
+            batchCorrectionMask: document.getElementById('album-batch-correction-mask'),
+            batchCorrectionCount: document.getElementById('album-batch-correction-count'),
+            batchCorrectionClose: document.getElementById('album-batch-correction-close'),
+            batchCorrectionLoading: document.getElementById('album-batch-correction-loading'),
+            batchCorrectionError: document.getElementById('album-batch-correction-error'),
+            batchCorrectionErrorText: document.getElementById('album-batch-correction-error-text'),
+            batchCorrectionRetry: document.getElementById('album-batch-correction-retry'),
+            batchCorrectionForm: document.getElementById('album-batch-correction-form'),
+            batchCorrectionCategory: document.getElementById('album-batch-correction-category'),
+            batchCorrectionPersonGroup: document.getElementById('album-batch-correction-person-group'),
+            batchCorrectionPerson: document.getElementById('album-batch-correction-person'),
+            batchCorrectionMore: document.getElementById('album-batch-correction-more'),
+            batchCorrectionMoreBtn: document.getElementById('album-batch-correction-more-btn'),
+            batchCorrectionCancel: document.getElementById('album-batch-correction-cancel'),
+            batchCorrectionSave: document.getElementById('album-batch-correction-save')
         };
 
         this.initObservers();
         this.bindCorrectionEvents();
         this.bindPhotoCorrectionEvents();
+        this.bindBatchCorrectionEvents();
         this.bindTypeFilter();
         this.bindSortFilter();
         this.bindPageSizeFilter();
@@ -948,6 +1008,43 @@ const UIController = {
     },
 
     /**
+     * 用途说明：绑定批量照片分类纠错弹窗的关闭、重试、加载更多与保存事件。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    bindBatchCorrectionEvents() {
+        if (this.elements.batchCorrectionClose) this.elements.batchCorrectionClose.onclick = () => this.closeBatchCorrection();
+        if (this.elements.batchCorrectionCancel) this.elements.batchCorrectionCancel.onclick = () => this.closeBatchCorrection();
+        if (this.elements.batchCorrectionRetry) this.elements.batchCorrectionRetry.onclick = () => App.loadBatchCorrectionData();
+        if (this.elements.batchCorrectionMoreBtn) this.elements.batchCorrectionMoreBtn.onclick = () => App.loadMoreBatchPeople();
+        if (this.elements.batchCorrectionSave) this.elements.batchCorrectionSave.onclick = () => App.saveBatchCorrection();
+        if (this.elements.batchCorrectionCategory) {
+            this.elements.batchCorrectionCategory.onchange = () => {
+                State.batchCorrection.selectedCategory = this.elements.batchCorrectionCategory.value;
+                this.renderBatchCorrection();
+            };
+        }
+        if (this.elements.batchCorrectionPerson) {
+            this.elements.batchCorrectionPerson.onchange = () => {
+                State.batchCorrection.selectedPersonId = Number(this.elements.batchCorrectionPerson.value) || 0;
+                this.renderBatchCorrectionStatus();
+            };
+        }
+        if (this.elements.batchCorrectionMask) {
+            this.elements.batchCorrectionMask.addEventListener('click', (event) => {
+                if (event.target === this.elements.batchCorrectionMask) this.closeBatchCorrection();
+            });
+        }
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && this.elements.batchCorrectionMask
+                && !this.elements.batchCorrectionMask.classList.contains('hidden')) {
+                event.stopImmediatePropagation();
+                this.closeBatchCorrection();
+            }
+        });
+    },
+
+    /**
      * 用途说明：按当前相册打开照片分类或人脸纠错弹窗，仅管理员可操作且视频不显示入口。
      * 入参说明：item (Object) - 当前照片媒体项，包含 file_path 与 file_name。
      * 返回值说明：无
@@ -1169,6 +1266,155 @@ const UIController = {
             this.elements.photoCorrectionMask.setAttribute('aria-hidden', 'true');
         }
         document.body.classList.remove('album-correction-open');
+    },
+
+    /**
+     * 用途说明：重置并显示批量照片分类纠错弹窗，默认沿用当前相册分类。
+     * 入参说明：paths (Array<string>) - 已选中的照片路径列表。
+     * 返回值说明：无
+     */
+    showBatchCorrection(paths) {
+        /** @type {BatchCorrectionState} */
+        const batch = State.batchCorrection;
+        batch.paths = paths.slice();
+        batch.selectedCategory = State.personId > 0
+            ? 'person' : (['cat', 'undetected'].includes(State.category) ? State.category : 'auto');
+        batch.selectedPersonId = State.personId > 0 ? State.personId : 0;
+        batch.people = [];
+        batch.afterId = 0;
+        batch.total = 0;
+        batch.hasMore = true;
+        batch.errorMessage = '';
+        batch.loading = true;
+        batch.loadingMore = false;
+        batch.saving = false;
+        if (this.elements.batchCorrectionMask) {
+            this.elements.batchCorrectionMask.classList.remove('hidden');
+            this.elements.batchCorrectionMask.setAttribute('aria-hidden', 'false');
+        }
+        document.body.classList.add('album-correction-open');
+        this.renderBatchCorrection();
+    },
+
+    /**
+     * 用途说明：关闭批量照片分类纠错弹窗并废弃未完成请求，保存过程中禁止关闭。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    closeBatchCorrection() {
+        /** @type {BatchCorrectionState} */
+        const batch = State.batchCorrection;
+        if (batch.saving) return;
+        batch.requestToken++;
+        batch.paths = [];
+        batch.loading = false;
+        batch.loadingMore = false;
+        batch.saving = false;
+        if (this.elements.batchCorrectionMask) {
+            this.elements.batchCorrectionMask.classList.add('hidden');
+            this.elements.batchCorrectionMask.setAttribute('aria-hidden', 'true');
+        }
+        document.body.classList.remove('album-correction-open');
+    },
+
+    /**
+     * 用途说明：渲染批量照片分类纠错弹窗的选中数量、加载、错误、人物下拉与保存按钮状态。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    renderBatchCorrectionStatus() {
+        /** @type {BatchCorrectionState} */
+        const batch = State.batchCorrection;
+        /** @type {boolean} */
+        const hasError = Boolean(batch.errorMessage);
+        /** @type {boolean} */
+        const showForm = batch.paths.length > 0 && !batch.loading && !hasError;
+        /** @type {boolean} */
+        const needsPerson = batch.selectedCategory === 'person';
+        /** @type {boolean} */
+        const personInvalid = needsPerson && batch.selectedPersonId <= 0;
+        if (this.elements.batchCorrectionCount) {
+            this.elements.batchCorrectionCount.textContent = I18nManager.t(
+                'album.batch_correct_selected_count', { count: batch.paths.length }
+            );
+        }
+        if (this.elements.batchCorrectionLoading) {
+            this.elements.batchCorrectionLoading.classList.toggle('hidden', !batch.loading);
+        }
+        if (this.elements.batchCorrectionError) {
+            this.elements.batchCorrectionError.classList.toggle('hidden', !hasError);
+        }
+        if (this.elements.batchCorrectionErrorText && batch.errorMessage) {
+            this.elements.batchCorrectionErrorText.textContent = batch.errorMessage;
+        }
+        if (this.elements.batchCorrectionForm) {
+            this.elements.batchCorrectionForm.classList.toggle('hidden', !showForm);
+        }
+        if (this.elements.batchCorrectionPersonGroup) {
+            this.elements.batchCorrectionPersonGroup.classList.toggle('hidden', !needsPerson);
+        }
+        if (this.elements.batchCorrectionCategory) {
+            this.elements.batchCorrectionCategory.value = batch.selectedCategory;
+            this.elements.batchCorrectionCategory.disabled = batch.saving;
+        }
+        if (this.elements.batchCorrectionMore) {
+            this.elements.batchCorrectionMore.classList.toggle('hidden', !showForm || !needsPerson || !batch.hasMore);
+        }
+        if (this.elements.batchCorrectionMoreBtn) {
+            this.elements.batchCorrectionMoreBtn.disabled = batch.loadingMore;
+        }
+        if (this.elements.batchCorrectionSave) {
+            this.elements.batchCorrectionSave.disabled = !showForm || batch.saving || personInvalid;
+        }
+    },
+
+    /**
+     * 用途说明：渲染批量照片分类纠错的人物下拉框，并在当前人物尚未加载时保留可选项。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    renderBatchCorrectionPeople() {
+        if (!this.elements.batchCorrectionPerson) return;
+        /** @type {BatchCorrectionState} */
+        const batch = State.batchCorrection;
+        /** @type {DocumentFragment} */
+        const fragment = document.createDocumentFragment();
+        /** @type {HTMLOptionElement} */
+        const emptyOption = document.createElement('option');
+        emptyOption.value = '';
+        emptyOption.textContent = I18nManager.t('album.correct_select_person');
+        fragment.appendChild(emptyOption);
+        batch.people.forEach(person => {
+            /** @type {HTMLOptionElement} */
+            const option = document.createElement('option');
+            option.value = String(person.id);
+            option.textContent = person.name || I18nManager.t('album.person_default_name', { id: person.id });
+            fragment.appendChild(option);
+        });
+        if (batch.selectedPersonId > 0
+            && !batch.people.some(person => person.id === batch.selectedPersonId)) {
+            /** @type {HTMLOptionElement} */
+            const selectedOption = document.createElement('option');
+            selectedOption.value = String(batch.selectedPersonId);
+            selectedOption.textContent = (batch.selectedPersonId === State.personId && State.personName)
+                ? State.personName
+                : I18nManager.t('album.person_default_name', { id: batch.selectedPersonId });
+            fragment.appendChild(selectedOption);
+        }
+        this.elements.batchCorrectionPerson.replaceChildren(fragment);
+        this.elements.batchCorrectionPerson.value = batch.selectedPersonId > 0
+            ? String(batch.selectedPersonId) : '';
+        this.elements.batchCorrectionPerson.disabled = batch.saving;
+    },
+
+    /**
+     * 用途说明：刷新批量照片分类纠错弹窗的全部交互状态。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    renderBatchCorrection() {
+        this.renderBatchCorrectionPeople();
+        this.renderBatchCorrectionStatus();
     },
 
     /**
@@ -2119,6 +2365,11 @@ const UIController = {
         if (this.elements.deleteSelectedBtn) {
             this.elements.deleteSelectedBtn.classList.toggle('hidden', State.repoPermission !== 'admin');
         }
+        if (this.elements.correctSelectedBtn) {
+            const canBatchCorrect = State.repoPermission === 'admin'
+                && (State.personId > 0 || ['cat', 'undetected'].includes(State.category));
+            this.elements.correctSelectedBtn.classList.toggle('hidden', !canBatchCorrect);
+        }
         // 选中数量变化时同步刷新预览页的选中数量展示
         this.syncPreviewSelectionState();
     },
@@ -2507,6 +2758,176 @@ const App = {
     },
 
     /**
+     * 用途说明：打开批量照片分类纠错弹窗，仅管理员在人物、猫与未检出相册可用。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    openBatchCorrection() {
+        if (State.repoPermission !== 'admin') return;
+        if (State.personId <= 0 && !['cat', 'undetected'].includes(State.category)) return;
+        /** @type {Array<string>} */
+        const paths = Array.from(State.selected);
+        if (paths.length === 0) return;
+        if (paths.length > 2000) {
+            Toast.show(I18nManager.t('album.batch_correct_too_many', { count: 2000 }));
+            return;
+        }
+        UIController.showBatchCorrection(paths);
+        this.loadBatchCorrectionData();
+    },
+
+    /**
+     * 用途说明：加载批量分类纠错可选人物，成功后渲染表单。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    loadBatchCorrectionData() {
+        /** @type {BatchCorrectionState} */
+        const batch = State.batchCorrection;
+        if (batch.paths.length === 0) return;
+        /** @type {number} */
+        const token = ++batch.requestToken;
+        batch.people = [];
+        batch.afterId = 0;
+        batch.total = 0;
+        batch.hasMore = true;
+        batch.errorMessage = '';
+        batch.loading = true;
+        batch.loadingMore = false;
+        UIController.renderBatchCorrection();
+        API.listPeople(0, (data) => {
+            if (token !== batch.requestToken) return;
+            batch.people = (data && data.list) || [];
+            batch.total = Number(data && data.total) || 0;
+            batch.afterId = batch.people.length > 0
+                ? Number(batch.people[batch.people.length - 1].id) : 0;
+            batch.hasMore = Boolean(data && data.cluster_pending)
+                || (batch.people.length > 0 && batch.people.length < batch.total);
+            batch.loading = false;
+            UIController.renderBatchCorrection();
+        }, (message) => {
+            if (token !== batch.requestToken) return;
+            batch.loading = false;
+            batch.errorMessage = message || I18nManager.t('album.people_load_failed');
+            UIController.renderBatchCorrection();
+        });
+    },
+
+    /**
+     * 用途说明：为批量分类纠错的人物下拉框继续加载下一批人物。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    loadMoreBatchPeople() {
+        /** @type {BatchCorrectionState} */
+        const batch = State.batchCorrection;
+        if (batch.paths.length === 0 || batch.loading || batch.loadingMore || !batch.hasMore) return;
+        /** @type {number} */
+        const token = batch.requestToken;
+        batch.loadingMore = true;
+        UIController.renderBatchCorrectionStatus();
+        API.listPeople(batch.afterId, (data) => {
+            if (token !== batch.requestToken) return;
+            /** @type {Array<Object>} */
+            const list = (data && data.list) || [];
+            batch.people = batch.people.concat(list);
+            batch.total = Number(data && data.total) || batch.total;
+            batch.afterId = list.length > 0 ? Number(list[list.length - 1].id) : batch.afterId;
+            batch.hasMore = Boolean(data && data.cluster_pending)
+                || (list.length > 0 && batch.people.length < batch.total);
+            batch.loadingMore = false;
+            UIController.renderBatchCorrection();
+        }, (message) => {
+            if (token !== batch.requestToken) return;
+            batch.loadingMore = false;
+            UIController.renderBatchCorrectionStatus();
+            Toast.show(message || I18nManager.t('album.people_load_failed'));
+        });
+    },
+
+    /**
+     * 用途说明：提交多选照片的分类纠错，成功后提示更新数量并按目标分类刷新列表。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    saveBatchCorrection() {
+        /** @type {BatchCorrectionState} */
+        const batch = State.batchCorrection;
+        if (batch.paths.length === 0 || batch.loading || batch.saving || batch.errorMessage) return;
+        if (!['person', 'cat', 'undetected', 'auto'].includes(batch.selectedCategory)) return;
+        if (batch.selectedCategory === 'person' && batch.selectedPersonId <= 0) return;
+        /** @type {{file_paths: Array<string>, category: string, person_id?: number}} */
+        const payload = {
+            file_paths: batch.paths.slice(),
+            category: batch.selectedCategory
+        };
+        if (batch.selectedCategory === 'person') payload.person_id = batch.selectedPersonId;
+        /** @type {string} */
+        const selectedCategory = batch.selectedCategory;
+        /** @type {number} */
+        const selectedPersonId = batch.selectedPersonId;
+        /** @type {number} */
+        const token = batch.requestToken;
+        batch.saving = true;
+        UIController.renderBatchCorrection();
+        API.correctPhotoCategoryBatch(payload, (data) => {
+            if (token !== batch.requestToken) return;
+            /** @type {Object} */
+            const result = data || {};
+            /** @type {Array<string>} */
+            const updatedPaths = Array.isArray(result.updated_paths) ? result.updated_paths : [];
+            /** @type {number} */
+            const updatedCount = Number(result.updated_count) || updatedPaths.length;
+            /** @type {number} */
+            const skippedCount = Number(result.skipped_count) || 0;
+            batch.saving = false;
+            UIController.closeBatchCorrection();
+            Toast.show(skippedCount > 0
+                ? I18nManager.t('album.batch_correct_partial', { updated: updatedCount, skipped: skippedCount })
+                : I18nManager.t('album.batch_correct_success', { count: updatedCount }));
+            this.applyBatchCorrectionResult(selectedCategory, selectedPersonId, updatedPaths);
+        }, (message) => {
+            if (token !== batch.requestToken) return;
+            batch.saving = false;
+            UIController.renderBatchCorrection();
+            Toast.show(message || I18nManager.t('album.category_correct_failed'));
+        });
+    },
+
+    /**
+     * 用途说明：批量纠错成功后清空选择，并根据目标分类决定保留或移除当前相册中的卡片。
+     * 入参说明：
+     *   category (string) - 批量纠错目标分类；personId (number) - 人物分类目标 ID；updatedPaths (Array<string>) - 已更新照片路径。
+     * 返回值说明：无
+     */
+    applyBatchCorrectionResult(category, personId, updatedPaths) {
+        this.clearSelection();
+        if (!updatedPaths || updatedPaths.length === 0) return;
+        // 恢复自动识别后照片可能回到人物、猫或未检出，不能沿用当前所在分类推断，直接重新读取当前分类
+        if (category === 'auto') {
+            this.loadFirstPage();
+            return;
+        }
+        /** @type {boolean} */
+        const staysInCurrentAlbum = (State.personId > 0 && category === 'person' && personId === State.personId)
+            || (State.personId <= 0 && category !== 'person' && State.category === category);
+        if (staysInCurrentAlbum) return;
+        /** @type {Set<string>} */
+        const updatedSet = new Set(updatedPaths);
+        /** @type {number} */
+        const removedCount = State.items.filter(item => updatedSet.has(item.file_path)).length;
+        State.items = State.items.filter(item => !updatedSet.has(item.file_path));
+        State.total = Math.max(0, State.total - removedCount);
+        /** @type {Object|null} */
+        const previewItem = MediaPreview.getCurrentItem();
+        if (previewItem && updatedSet.has(previewItem.file_path)) UIController.closePreview();
+        UIController.removeByPaths(updatedPaths);
+        UIController.updateSelectionBar();
+        UIController.loadAxis();
+        if (State.hasMore) this.refillCurrentPage();
+    },
+
+    /**
      * 用途说明：为纠错下拉框继续加载下一批人物，并保留已选归属。
      * 入参说明：无
      * 返回值说明：无
@@ -2755,9 +3176,12 @@ const App = {
      * 返回值说明：无
      */
     bindToolbarActions() {
-        const { downloadSelectedBtn, deleteSelectedBtn, cancelSelectionBtn } = UIController.elements;
+        const { downloadSelectedBtn, deleteSelectedBtn, cancelSelectionBtn, correctSelectedBtn } = UIController.elements;
         if (downloadSelectedBtn) {
             downloadSelectedBtn.onclick = () => this.downloadFiles(Array.from(State.selected));
+        }
+        if (correctSelectedBtn) {
+            correctSelectedBtn.onclick = () => this.openBatchCorrection();
         }
         if (deleteSelectedBtn) {
             deleteSelectedBtn.onclick = () => this.deleteFiles(Array.from(State.selected), false);

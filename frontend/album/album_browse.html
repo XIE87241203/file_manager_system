@@ -33,6 +33,7 @@
                 <span id="album-selected-count" class="album-selected-count"></span>
                 <div class="album-selection-actions">
                     <button id="btn-download-selected" class="album-bar-btn" data-i18n="album.download_selected"></button>
+                    <button id="btn-correct-selected" class="album-bar-btn hidden" data-i18n="album.correct_selected"></button>
                     <button id="btn-delete-selected" class="album-bar-btn album-bar-danger" data-i18n="album.delete_selected"></button>
                     <button id="btn-cancel-selection" class="album-bar-btn album-bar-cancel" data-i18n="album.cancel_selection"></button>
                 </div>
@@ -157,6 +158,46 @@
             <div class="album-correction-footer">
                 <button id="album-correction-cancel" class="btn-secondary-large flex-1" type="button" data-i18n="common.cancel"></button>
                 <button id="album-correction-save" class="btn-primary-large flex-1" type="button" data-i18n="common.save" disabled></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 批量照片分类纠错弹窗：对多选照片统一修改分类，无效照片由后端跳过 -->
+    <div id="album-batch-correction-mask" class="modal-mask album-correction-mask album-batch-correction-mask hidden" role="dialog" aria-modal="true" aria-labelledby="album-batch-correction-title" aria-hidden="true">
+        <div class="modal-content album-correction-dialog album-batch-correction-dialog">
+            <div class="album-correction-header">
+                <h3 id="album-batch-correction-title" class="album-correction-title" data-i18n="album.batch_correct_title"></h3>
+                <button id="album-batch-correction-close" class="album-correction-close" type="button" data-i18n-title="common.close" title=""><span class="theme-icon icon-close" aria-hidden="true"></span></button>
+            </div>
+            <p id="album-batch-correction-count" class="album-batch-correction-count"></p>
+            <p class="album-correction-hint" data-i18n="album.batch_correct_hint"></p>
+            <div id="album-batch-correction-loading" class="album-correction-status" role="status" aria-live="polite">
+                <div class="album-loading-spinner" aria-hidden="true"></div>
+                <span data-i18n="common.loading"></span>
+            </div>
+            <div id="album-batch-correction-error" class="album-correction-status album-correction-error hidden" role="alert">
+                <span id="album-batch-correction-error-text"></span>
+                <button id="album-batch-correction-retry" class="btn-secondary-large" type="button" data-i18n="album.correct_retry"></button>
+            </div>
+            <div id="album-batch-correction-form" class="album-photo-correction-form hidden">
+                <label class="album-photo-correction-label" for="album-batch-correction-category" data-i18n="album.category_correct_label"></label>
+                <select id="album-batch-correction-category" class="input-field">
+                    <option value="person" data-i18n="album.people_directory"></option>
+                    <option value="cat" data-i18n="album.cat_directory"></option>
+                    <option value="undetected" data-i18n="album.undetected_directory"></option>
+                    <option value="auto" data-i18n="album.category_correct_auto"></option>
+                </select>
+                <div id="album-batch-correction-person-group" class="album-photo-correction-person-group">
+                    <label class="album-photo-correction-label" for="album-batch-correction-person" data-i18n="album.category_correct_person"></label>
+                    <select id="album-batch-correction-person" class="input-field"></select>
+                </div>
+                <div id="album-batch-correction-more" class="album-correction-more hidden">
+                    <button id="album-batch-correction-more-btn" class="btn-secondary-large" type="button" data-i18n="album.people_load_more"></button>
+                </div>
+            </div>
+            <div class="album-correction-footer">
+                <button id="album-batch-correction-cancel" class="btn-secondary-large flex-1" type="button" data-i18n="common.cancel"></button>
+                <button id="album-batch-correction-save" class="btn-primary-large flex-1" type="button" data-i18n="common.save" disabled></button>
             </div>
         </div>
     </div>

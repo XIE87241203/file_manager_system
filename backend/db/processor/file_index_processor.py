@@ -615,28 +615,31 @@ class FileIndexProcessor(BaseDBProcessor):
 
     @staticmethod
     def save_photo_category_override(file_path: str, file_md5: str, category: str,
-                                     person_id: Optional[int]) -> None:
+                                     person_id: Optional[int],
+                                     conn: Optional[sqlite3.Connection] = None) -> None:
         """
         用途说明：保存单张图片的人工分类，自动分类通过删除覆盖记录恢复。
-        入参说明：file_path (str) - 图片完整路径；file_md5 (str) - 当前内容标识；category (str) - person/cat/undetected/auto；person_id (Optional[int]) - 人物分类目标。
+        入参说明：file_path (str) - 图片完整路径；file_md5 (str) - 当前内容标识；category (str) - person/cat/undetected/auto；person_id (Optional[int]) - 人物分类目标；conn (Optional[sqlite3.Connection]) - 可选的外部事务连接，批量纠错时传入以复用同一事务。
         返回值说明：无
         """
         override: type = DBConstants.PhotoCategoryOverride
-        if category == 'auto':
+        context: nullcontext = nullcontext(conn) if conn is not None else db_manager.transaction()
+        with context as connection:
+            if category == 'auto':
+                BaseDBProcessor._execute(
+                    f"DELETE FROM {override.TABLE_NAME} WHERE {override.COL_FILE_PATH} = ? "
+                    f"AND {override.COL_FILE_MD5} = ?",
+                    (file_path, file_md5), conn=connection
+                )
+                return
             BaseDBProcessor._execute(
-                f"DELETE FROM {override.TABLE_NAME} WHERE {override.COL_FILE_PATH} = ? "
-                f"AND {override.COL_FILE_MD5} = ?",
-                (file_path, file_md5)
+                f"INSERT INTO {override.TABLE_NAME} ({override.COL_FILE_PATH}, {override.COL_FILE_MD5}, "
+                f"{override.COL_CATEGORY}, {override.COL_PERSON_ID}, {override.COL_UPDATED_AT}) "
+                "VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP) "
+                "ON CONFLICT(file_path) DO UPDATE SET file_md5 = excluded.file_md5, "
+                "category = excluded.category, person_id = excluded.person_id, updated_at = CURRENT_TIMESTAMP",
+                (file_path, file_md5, category, person_id), conn=connection
             )
-            return
-        BaseDBProcessor._execute(
-            f"INSERT INTO {override.TABLE_NAME} ({override.COL_FILE_PATH}, {override.COL_FILE_MD5}, "
-            f"{override.COL_CATEGORY}, {override.COL_PERSON_ID}, {override.COL_UPDATED_AT}) "
-            "VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP) "
-            "ON CONFLICT(file_path) DO UPDATE SET file_md5 = excluded.file_md5, "
-            "category = excluded.category, person_id = excluded.person_id, updated_at = CURRENT_TIMESTAMP",
-            (file_path, file_md5, category, person_id)
-        )
 
     @staticmethod
     def update_photo_category_override_paths(changes: List['FileMoveInfo'],

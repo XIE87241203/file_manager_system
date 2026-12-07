@@ -146,6 +146,22 @@ const AlbumBrowseRequest = {
     },
 
     /**
+     * 用途说明：批量提交多张照片的分类纠错，auto 表示恢复后端自动识别。
+     * 入参说明：payload (Object) - {file_paths, category, person_id?} 批量纠错参数；
+     *           onSuccess (Function) - 成功回调，参数为 {updated_count, skipped_count, category, person_id, display_name, updated_paths}；
+     *           onError (Function) - 失败回调，参数为错误信息。
+     * 返回值说明：无
+     */
+    correctPhotoCategoryBatch(payload, onSuccess, onError) {
+        Request.post('/api/album/category/correct-batch', payload, {}, false)
+            .then(res => {
+                if (res.status === 'success') onSuccess(res.data);
+                else onError(res.message);
+            })
+            .catch(err => onError(err.message || I18nManager.t('common.network_error')));
+    },
+
+    /**
      * 用途说明：将指定文件批量移入回收站（仅标记，不删除物理文件）。
      * 入参说明：
      *   filePaths (Array<string>) - 媒体文件完整路径列表。

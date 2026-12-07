@@ -39,6 +39,16 @@ class FacePersonResult:
 
 
 @dataclass
+class FacePeopleBatchRenameResult:
+    """
+    用途说明：多选人物分类批量重命名或合并后的统一返回结构。
+    字段说明：person 为最终保留的人物；merged_ids 为被合并并删除的源人物 ID 列表。
+    """
+    person: FacePersonResult
+    merged_ids: List[int]
+
+
+@dataclass
 class FacePersonCorrectionResult:
     """
     用途说明：人脸纠错接口的返回结构。

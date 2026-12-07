@@ -15,7 +15,8 @@ const State = {
     retryReset: true,
     requestToken: 0,
     repoPermission: '',
-    categoryCounts: null
+    categoryCounts: null,
+    selectedPeople: new Set() // 已勾选的人物 ID，用于批量重命名
 };
 
 // --- API 封装 ---
@@ -54,6 +55,16 @@ const API = {
      */
     renamePerson(personId, name, onSuccess, onError) {
         PhotoCategoriesRequest.renamePerson(personId, name, onSuccess, onError);
+    },
+
+    /**
+     * 用途说明：批量重命名人物分类，同名人物由后端自动合并。
+     * 入参说明：personIds (number[]) - 人物 ID 列表；name (string) - 新名称；
+     *           onSuccess (Function) - 成功回调；onError (Function) - 失败回调。
+     * 返回值说明：无
+     */
+    batchRenamePeople(personIds, name, onSuccess, onError) {
+        PhotoCategoriesRequest.batchRenamePeople(personIds, name, onSuccess, onError);
     }
 };
 
@@ -82,6 +93,10 @@ const UIController = {
             undetectedCount: document.getElementById('photo-category-undetected-count'),
             peopleBack: document.getElementById('photo-people-back'),
             peopleTotal: document.getElementById('photo-people-total'),
+            peopleSelectionBar: document.getElementById('photo-people-selection-bar'),
+            peopleSelectedCount: document.getElementById('photo-people-selected-count'),
+            peopleBatchRenameBtn: document.getElementById('photo-people-batch-rename'),
+            peopleClearSelectionBtn: document.getElementById('photo-people-clear-selection'),
             peopleGrid: document.getElementById('photo-people-grid'),
             peopleLoading: document.getElementById('photo-people-loading'),
             peopleEmpty: document.getElementById('photo-people-empty'),
@@ -129,8 +144,15 @@ const UIController = {
         if (this.elements.loadMoreBtn) {
             this.elements.loadMoreBtn.onclick = () => App.loadPeople(false);
         }
+        if (this.elements.peopleBatchRenameBtn) {
+            this.elements.peopleBatchRenameBtn.onclick = () => App.openBatchRename();
+        }
+        if (this.elements.peopleClearSelectionBtn) {
+            this.elements.peopleClearSelectionBtn.onclick = () => App.clearPeopleSelection();
+        }
         window.addEventListener('popstate', () => {
             State.view = new URLSearchParams(window.location.search).get('view') === 'people' ? 'people' : 'categories';
+            if (State.view !== 'people') State.selectedPeople.clear();
             this.updateView();
             if (State.view === 'people' && State.people.length === 0) App.loadPeople(true);
         });
@@ -166,6 +188,7 @@ const UIController = {
         }
         this.updateHeaderTitle();
         if (isPeople) this.updateStatus();
+        this.updateSelectionBar();
     },
 
     /**
@@ -205,6 +228,26 @@ const UIController = {
         if (this.elements.peopleError) this.elements.peopleError.classList.toggle('hidden', !State.loadFailed);
         if (this.elements.loadMore) this.elements.loadMore.classList.toggle('hidden', State.loading || !State.hasMore || State.loadFailed);
         if (this.elements.loadMoreBtn) this.elements.loadMoreBtn.disabled = State.loading;
+        this.updateSelectionBar();
+    },
+
+    /**
+     * 用途说明：根据当前视图、管理员权限和勾选数量更新批量操作栏。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    updateSelectionBar() {
+        const selectedCount = State.selectedPeople.size;
+        const visible = State.view === 'people' && State.repoPermission === 'admin' && selectedCount > 0;
+        if (this.elements.peopleSelectionBar) {
+            this.elements.peopleSelectionBar.classList.toggle('hidden', !visible);
+        }
+        if (this.elements.peopleSelectedCount) {
+            this.elements.peopleSelectedCount.textContent = I18nManager.t('album.people_selected_count', { count: selectedCount });
+        }
+        if (this.elements.peopleBatchRenameBtn) {
+            this.elements.peopleBatchRenameBtn.disabled = selectedCount === 0;
+        }
     },
 
     /**
@@ -227,6 +270,25 @@ const UIController = {
                 App.openPerson(person);
             }
         };
+        if (State.selectedPeople.has(person.id)) {
+            card.classList.add('selected');
+        }
+
+        if (State.repoPermission === 'admin') {
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.className = 'photo-person-checkbox';
+            checkbox.checked = State.selectedPeople.has(person.id);
+            checkbox.setAttribute('aria-label', I18nManager.t('album.people_select_person', {
+                name: this.getPersonName(person)
+            }));
+            checkbox.onclick = (event) => event.stopPropagation();
+            checkbox.onchange = (event) => {
+                event.stopPropagation();
+                App.togglePersonSelection(person.id, checkbox.checked);
+            };
+            card.appendChild(checkbox);
+        }
 
         const avatarWrap = document.createElement('div');
         avatarWrap.className = 'photo-person-avatar-wrap';
@@ -322,11 +384,36 @@ const UIController = {
         if (!card) return;
         const newCard = this.createPersonCard(person);
         card.replaceWith(newCard);
+    },
+
+    /**
+     * 用途说明：人物合并后移除被合并人物的卡片，避免已删除人物继续显示。
+     * 入参说明：personId (number) - 被合并删除的人物 ID。
+     * 返回值说明：无
+     */
+    removePersonCard(personId) {
+        const card = this.elements.peopleGrid ? this.elements.peopleGrid.querySelector(`[data-person-id="${personId}"]`) : null;
+        if (card) card.remove();
+    },
+
+    /**
+     * 用途说明：同步单个人物卡片的选中样式与复选框状态，避免重绘整个目录。
+     * 入参说明：personId (number) - 人物 ID；selected (boolean) - 是否选中。
+     * 返回值说明：无
+     */
+    setPersonSelected(personId, selected) {
+        const card = this.elements.peopleGrid ? this.elements.peopleGrid.querySelector(`[data-person-id="${personId}"]`) : null;
+        if (!card) return;
+        card.classList.toggle('selected', selected);
+        const checkbox = card.querySelector('.photo-person-checkbox');
+        if (checkbox) checkbox.checked = selected;
     }
 };
 
 // --- 应用逻辑主入口 ---
 const App = {
+    MAX_BATCH_SELECTION: 200,
+
     /**
      * 用途说明：初始化页面、读取权限并加载当前视图所需数据。
      * 入参说明：无
@@ -388,6 +475,8 @@ const App = {
     showCategories() {
         if (State.view !== 'people') return;
         State.view = 'categories';
+        State.selectedPeople.clear();
+        UIController.updateSelectionBar();
         if (window.history.state && window.history.state.photoCategoriesView === 'people') {
             window.history.back();
             return;
@@ -413,6 +502,7 @@ const App = {
             State.total = 0;
             State.afterId = 0;
             State.hasMore = true;
+            State.selectedPeople.clear();
             UIController.renderPeople();
         } else {
             UIController.updateStatus();
@@ -447,6 +537,109 @@ const App = {
     },
 
     /**
+     * 用途说明：切换单个人物的勾选状态，并限制一次批量操作的人物数量。
+     * 入参说明：personId (number) - 人物 ID；selected (boolean) - 目标勾选状态。
+     * 返回值说明：无
+     */
+    togglePersonSelection(personId, selected) {
+        if (State.repoPermission !== 'admin') return;
+        if (selected && !State.selectedPeople.has(personId)
+                && State.selectedPeople.size >= this.MAX_BATCH_SELECTION) {
+            Toast.show(I18nManager.t('album.people_batch_too_many', { count: this.MAX_BATCH_SELECTION }));
+            UIController.setPersonSelected(personId, false);
+            return;
+        }
+        if (selected) State.selectedPeople.add(personId);
+        else State.selectedPeople.delete(personId);
+        UIController.setPersonSelected(personId, selected);
+        UIController.updateSelectionBar();
+    },
+
+    /**
+     * 用途说明：清空人物多选状态并刷新卡片复选框。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    clearPeopleSelection() {
+        if (State.selectedPeople.size === 0) return;
+        State.selectedPeople.clear();
+        UIController.renderPeople();
+    },
+
+    /**
+     * 用途说明：弹出批量重命名输入框，把已选人物统一改为同一名称；同名人物由后端自动合并。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    openBatchRename() {
+        if (State.repoPermission !== 'admin') return;
+        const selectedPeople = State.people.filter(person => State.selectedPeople.has(person.id));
+        if (selectedPeople.length === 0) return;
+        const selectedIds = selectedPeople.map(person => person.id);
+        const selectedCount = selectedPeople.length;
+        const title = selectedCount === 1
+            ? I18nManager.t('album.people_rename_title', {
+                name: UIController.getPersonName(selectedPeople[0])
+            })
+            : I18nManager.t('album.people_batch_rename_title', { count: selectedCount });
+        UIComponents.showInputModal({
+            title: title,
+            placeholder: I18nManager.t('album.people_rename_placeholder'),
+            initialValue: selectedCount === 1 ? (selectedPeople[0].name || '') : '',
+            isSmall: true,
+            onConfirm: (name) => {
+                if (name.length < 1 || name.length > 50) {
+                    Toast.show(I18nManager.t('album.people_rename_invalid'));
+                    return;
+                }
+                API.batchRenamePeople(selectedIds, name, (data) => {
+                    this.applyBatchPersonRename(data, selectedCount);
+                }, (message) => Toast.show(message));
+            }
+        });
+    },
+
+    /**
+     * 用途说明：同步批量重命名/合并后的列表状态：移除被合并人物、更新保留人物卡片并清空多选。
+     * 入参说明：
+     *     data (Object) - 后端返回的 {person, merged_ids}。
+     *     selectedCount (number) - 本次提交的人物数量，用于提示文案。
+     * 返回值说明：无
+     */
+    applyBatchPersonRename(data, selectedCount) {
+        const target = data && data.person ? data.person : null;
+        const mergedIds = data && Array.isArray(data.merged_ids) ? data.merged_ids : [];
+        if (!target || !target.id) {
+            this.loadPeople(true);
+            return;
+        }
+        const removedIds = new Set(mergedIds);
+        const targetWasLoaded = State.people.some(person => person.id === target.id);
+        State.selectedPeople.clear();
+        if (!targetWasLoaded) {
+            // 目标人物可能是尚未加载的同名人物，直接重载第一页以获得正确的目录顺序与总数；
+            // 先作废可能仍在进行的加载请求，避免其回包覆盖重载结果。
+            State.requestToken += 1;
+            State.loading = false;
+            this.loadPeople(true);
+        } else {
+            State.people = State.people.filter(person => !removedIds.has(person.id));
+            const targetIndex = State.people.findIndex(person => person.id === target.id);
+            if (targetIndex >= 0) State.people[targetIndex] = target;
+            State.total = Math.max(0, State.total - removedIds.size);
+            UIController.renderPeople();
+        }
+        if (mergedIds.length > 0) {
+            Toast.show(I18nManager.t('album.people_batch_rename_merged', {
+                count: selectedCount,
+                name: UIController.getPersonName(target)
+            }));
+        } else {
+            Toast.show(I18nManager.t('album.people_batch_rename_success'));
+        }
+    },
+
+    /**
      * 用途说明：跳转到复用现有相册浏览页的人物相册。
      * 入参说明：person (Object) - 人物记录。
      * 返回值说明：无
@@ -478,6 +671,10 @@ const App = {
                 }
                 API.renamePerson(person.id, name, (data) => {
                     const updated = data && data.id ? data : { ...person, name };
+                    if (updated.id !== person.id) {
+                        this.applyPersonMerge(person, updated);
+                        return;
+                    }
                     const index = State.people.findIndex(item => item.id === person.id);
                     if (index >= 0) State.people[index] = updated;
                     UIController.updatePersonCard(updated);
@@ -485,6 +682,25 @@ const App = {
                 }, (message) => Toast.show(message));
             }
         });
+    },
+
+    /**
+     * 用途说明：同步同名人物合并后的列表状态：移除源人物、更新目标人物卡片并减少人物总数。
+     * 入参说明：
+     *     source (Object) - 被合并删除的人物记录。
+     *     target (Object) - 合并后保留的人物记录，包含最新照片数与人脸数。
+     * 返回值说明：无
+     */
+    applyPersonMerge(source, target) {
+        const sourceIndex = State.people.findIndex(item => item.id === source.id);
+        if (sourceIndex >= 0) State.people.splice(sourceIndex, 1);
+        const targetIndex = State.people.findIndex(item => item.id === target.id);
+        if (targetIndex >= 0) State.people[targetIndex] = target;
+        State.total = Math.max(0, State.total - 1);
+        UIController.updatePersonCard(target);
+        UIController.removePersonCard(source.id);
+        UIController.updateStatus();
+        Toast.show(I18nManager.t('album.people_rename_merged', { name: UIController.getPersonName(target) }));
     }
 };
 

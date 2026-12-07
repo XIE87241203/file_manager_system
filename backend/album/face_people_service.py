@@ -1,7 +1,7 @@
 import os
 import sqlite3
 from collections import defaultdict
-from typing import List, Optional
+from typing import List, Optional, Set
 
 import cv2
 import numpy as np
@@ -22,6 +22,7 @@ from backend.model.face_people_cluster_info import FacePeopleClusterInfo
 from backend.model.face_person_result import (
     FaceFileFaceResult,
     FaceFileResult,
+    FacePeopleBatchRenameResult,
     FacePersonCorrectionResult,
     FacePersonResult,
     FacePeoplePageResult,
@@ -29,6 +30,7 @@ from backend.model.face_person_result import (
 from backend.db.processor.file_index_processor import FileIndexProcessor
 from backend.model.cursor_pagination_result import CursorPaginationResult
 from backend.model.photo_category_correction_result import PhotoCategoryCorrectionResult
+from backend.model.photo_category_batch_correction_result import PhotoCategoryBatchCorrectionResult
 from backend.setting.setting_models import DEFAULT_FACE_SIMILARITY_THRESHOLD
 from backend.setting.setting_service import settingService
 
@@ -259,15 +261,72 @@ class FacePeopleService:
     @staticmethod
     def rename_person(person_id: int, name: str) -> Optional[FacePersonResult]:
         """
-        用途说明：重命名人物并返回最新详情。
+        用途说明：重命名人物并返回最新详情；若已存在同名有效人物，则在同一事务内把当前人物合并到该人物。
         入参说明：person_id - 人物 ID；name - 已 trim 且长度校验后的名称。
-        返回值说明：Optional[FacePersonResult] - 更新后详情；人物不存在或无有效照片时返回 None。
+        返回值说明：Optional[FacePersonResult] - 更新或合并后保留人物详情；人物不存在或无有效照片时返回 None。
         """
         if FacePeopleProcessor.get_active_person(person_id) is None:
             return None
-        if not FacePeopleProcessor.rename_person(person_id, name):
+        target_id: int = person_id
+        with db_manager.transaction() as conn:
+            target: Optional[FacePersonDBModel] = FacePeopleProcessor.find_active_person_by_name(
+                name, person_id, conn=conn
+            )
+            if target is not None and target.id:
+                if not FacePeopleProcessor.merge_people(person_id, int(target.id), name, conn=conn):
+                    return None
+                target_id = int(target.id)
+            elif not FacePeopleProcessor.rename_person(person_id, name, conn=conn):
+                return None
+        return FacePeopleService.get_person(target_id)
+
+    @staticmethod
+    def batch_rename_people(person_ids: List[int], name: str) -> Optional[FacePeopleBatchRenameResult]:
+        """
+        用途说明：把多个已选人物分类统一重命名为同一名称；若已存在同名有效人物则合并到该人物，否则合并为一个保留人物。
+        入参说明：person_ids - 已选人物 ID 列表，允许重复和无效 ID；name - 已 trim 且长度校验后的目标名称。
+        返回值说明：Optional[FacePeopleBatchRenameResult] - 保留人物详情与被合并人物 ID；没有有效人物时返回 None。
+        """
+        unique_ids: List[int] = []
+        seen_ids: Set[int] = set()
+        for person_id in person_ids:
+            if isinstance(person_id, bool) or not isinstance(person_id, int) or person_id <= 0:
+                continue
+            if person_id in seen_ids:
+                continue
+            seen_ids.add(person_id)
+            unique_ids.append(person_id)
+        if not unique_ids:
             return None
-        return FacePeopleService.get_person(person_id)
+        # 人物目录只允许操作至少有一张有效照片的人物，先过滤已消失或无有效照片的旧 ID。
+        active_ids: List[int] = [
+            person_id for person_id in unique_ids
+            if FacePeopleProcessor.get_active_person(person_id) is not None
+        ]
+        if not active_ids:
+            return None
+        target_id: int = 0
+        merged_ids: List[int] = []
+        with db_manager.transaction() as conn:
+            existing: Optional[FacePersonDBModel] = FacePeopleProcessor.find_active_person_by_name(
+                name, -1, conn=conn
+            )
+            if existing is not None and existing.id:
+                target_id = int(existing.id)
+            else:
+                target_id = active_ids[0]
+                if not FacePeopleProcessor.rename_person(target_id, name, conn=conn):
+                    raise RuntimeError(t('face_person_operation_failed'))
+            for source_id in active_ids:
+                if source_id == target_id:
+                    continue
+                if not FacePeopleProcessor.merge_people(source_id, target_id, name, conn=conn):
+                    raise RuntimeError(t('face_person_operation_failed'))
+                merged_ids.append(source_id)
+        person: Optional[FacePersonResult] = FacePeopleService.get_person(target_id)
+        if person is None:
+            return None
+        return FacePeopleBatchRenameResult(person=person, merged_ids=merged_ids)
 
     @staticmethod
     def get_file_faces(file_path: str) -> Optional[FaceFileResult]:
@@ -339,6 +398,56 @@ class FacePeopleService:
             file_path=file_info.file_path, category=category,
             person_id=person_id if category == 'person' else None,
             display_name=FacePeopleService.display_name(target) if target else None
+        )
+
+    @staticmethod
+    def correct_photo_categories(file_paths: List[str], category: str,
+                                 person_id: Optional[int]) -> Optional[PhotoCategoryBatchCorrectionResult]:
+        """
+        用途说明：批量人工修改多张照片的分类，跳过已不存在、非图片或已进入回收站的路径。
+        入参说明：file_paths (List[str]) - 待纠错的图片完整路径列表；category (str) - person/cat/undetected/auto；person_id (Optional[int]) - person 分类的目标人物 ID。
+        返回值说明：Optional[PhotoCategoryBatchCorrectionResult] - 批量纠错结果（成功数、跳过数、更新路径）；分类或人物无效时返回 None。
+        """
+        if category not in ('person', 'cat', 'undetected', 'auto'):
+            return None
+        target: Optional[FacePersonDBModel] = None
+        if category == 'person':
+            if person_id is None:
+                return None
+            target = FacePeopleProcessor.get_person(person_id)
+            if target is None:
+                return None
+        unique_paths: List[str] = []
+        seen_paths: Set[str] = set()
+        for item in file_paths:
+            path: str = item.strip()
+            if path and path not in seen_paths:
+                seen_paths.add(path)
+                unique_paths.append(path)
+        updated_paths: List[str] = []
+        chunk_size: int = 500
+        with db_manager.transaction() as conn:
+            for start in range(0, len(unique_paths), chunk_size):
+                batch: List[str] = unique_paths[start:start + chunk_size]
+                rows: List[FileIndexDBModel] = FileIndexProcessor.get_file_indexes_by_paths(batch, conn=conn)
+                row_map: dict = {row.file_path: row for row in rows}
+                for path in batch:
+                    file_info: Optional[FileIndexDBModel] = row_map.get(path)
+                    if file_info is None or file_info.file_type != FileType.IMAGE.value \
+                            or file_info.recycle_bin_time or not os.path.isfile(file_info.file_path):
+                        continue
+                    FileIndexProcessor.save_photo_category_override(
+                        file_info.file_path, file_info.file_md5, category,
+                        person_id if category == 'person' else None, conn=conn
+                    )
+                    updated_paths.append(file_info.file_path)
+        return PhotoCategoryBatchCorrectionResult(
+            updated_count=len(updated_paths),
+            skipped_count=len(unique_paths) - len(updated_paths),
+            category=category,
+            person_id=person_id if category == 'person' else None,
+            display_name=FacePeopleService.display_name(target) if target else None,
+            updated_paths=updated_paths
         )
 
     @staticmethod
