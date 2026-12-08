@@ -1,4 +1,6 @@
 from backend.db.processor.already_entered_file_processor import AlreadyEnteredFileProcessor
+from backend.db.processor.album_favorite_processor import AlbumFavoriteProcessor
+from backend.db.processor.album_user_category_processor import AlbumUserCategoryProcessor
 from backend.db.processor.batch_check_processor import BatchCheckProcessor
 from backend.db.processor.duplicate_group_processor import DuplicateGroupProcessor
 from backend.db.processor.face_data_processor import FaceDataProcessor
@@ -53,6 +55,8 @@ class ProcessorManager:
         self.batch_check_processor: BatchCheckProcessor = BatchCheckProcessor()
         self.organize_setting_processor: OrganizeSettingProcessor = OrganizeSettingProcessor()
         self.organize_record_processor: OrganizeRecordProcessor = OrganizeRecordProcessor()
+        self.album_user_category_processor: AlbumUserCategoryProcessor = AlbumUserCategoryProcessor()
+        self.album_favorite_processor: AlbumFavoriteProcessor = AlbumFavoriteProcessor()
 
         self._initialized: bool = True
 

@@ -20,3 +20,5 @@ class AlbumItemResult:
     file_location: Optional[str] = None          # 拍摄地点（EXIF GPS / 视频 ISO 6709 坐标文本）
     media_width: Optional[int] = None            # 原始媒体显示宽度（像素），无有效分辨率时为空
     media_height: Optional[int] = None           # 原始媒体显示高度（像素），无有效分辨率时为空
+    is_favorite: bool = False                    # 当前用户是否已收藏该媒体
+    user_category_id: Optional[int] = None       # 当前媒体归属的用户分类主键，未分类时为空

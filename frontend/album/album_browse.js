@@ -55,7 +55,11 @@ const State = {
     hasPrevious: false, // 是否还可以按当前已加载第一条路径继续向上加载
     loadDirection: '', // 当前请求方向：'' 空闲 / next 下一页 / previous 上一页 / anchor 锚点定位
     search: '',
-    fileType: '', // 媒体类型筛选：'' 全部 / 'image' 仅图片 / 'video' 仅视频
+    fileTypes: new Set(['image', 'video']), // 媒体类型多选：默认同时显示图片和视频，空集合表示不返回任何媒体
+    userCategoryId: 0, // 相册用户分类筛选：0 表示全部，其他值为分类主键
+    favoriteOnly: false, // 是否仅显示当前用户已收藏的媒体
+    userCategories: [], // 当前仓库的相册用户分类列表 [{id, name, photo_count}]
+    canManageCategories: false, // 当前用户是否可新增、重命名或删除分类（系统管理员或仓库管理员）
     columnCount: 'auto', // 显示列数：auto 按屏幕宽度自适应 / '1'～'10' 固定列数
     sidebarVisible: false, // 标尺侧边栏默认关闭；文件大小排序时保留设置区并自动展开
     sidebarWidthPercent: 40, // 标尺侧边栏宽度占布局宽度的百分比，范围30～80
@@ -144,6 +148,16 @@ const State = {
         saving: false, // 是否正在提交批量纠错
         requestToken: 0 // 请求代次，关闭弹窗后丢弃旧响应
     },
+    // 相册分类弹窗状态：paths 为待设置分类的媒体路径，selectedId 为待保存分类主键（0 表示移出分类）
+    categoryAssign: {
+        paths: [],
+        selectedId: 0,
+        loading: false,
+        saving: false,
+        errorMessage: '',
+        requestToken: 0
+    },
+    favoriteBusy: new Set(), // 正在提交收藏状态的媒体路径，防止重复点击
     sentinelObserver: null,
     topSentinelObserver: null,
     cardObserver: null,
@@ -182,11 +196,13 @@ const API = {
             before_path: params.before_path || '',
             limit: State.pageSize,
             search: State.search,
-            file_type: State.fileType,
+            file_types: Array.from(State.fileTypes),
             sort_by: State.sortBy,
             order_asc: State.orderAsc,
             person_id: State.personId || '',
-            category: State.category
+            category: State.category,
+            user_category_id: State.userCategoryId,
+            favorite_only: State.favoriteOnly
         }, onSuccess, onError);
     },
 
@@ -201,11 +217,13 @@ const API = {
             year: params.year || '',
             month: params.month || 0,
             search: State.search,
-            file_type: State.fileType,
+            file_types: Array.from(State.fileTypes),
             sort_by: State.sortBy,
             order_asc: State.orderAsc,
             person_id: State.personId || '',
-            category: State.category
+            category: State.category,
+            user_category_id: State.userCategoryId,
+            favorite_only: State.favoriteOnly
         }, onSuccess, onError);
     },
 
@@ -306,6 +324,44 @@ const API = {
      */
     correctFace(faceId, personId, onSuccess, onError) {
         PhotoCategoriesRequest.correctFace(faceId, personId, onSuccess, onError);
+    },
+
+    /**
+     * 用途说明：获取当前仓库的相册用户分类列表。
+     * 入参说明：onSuccess (Function) - 成功回调；onError (Function) - 失败回调。
+     * 返回值说明：无
+     */
+    listUserCategories(onSuccess, onError) {
+        AlbumBrowseRequest.listUserCategories(onSuccess, onError);
+    },
+
+    /**
+     * 用途说明：新增相册用户分类，成功后刷新分类列表与分类弹窗。
+     * 入参说明：name (string) - 分类名称；onSuccess (Function) - 成功回调；onError (Function) - 失败回调。
+     * 返回值说明：无
+     */
+    createUserCategory(name, onSuccess, onError) {
+        AlbumBrowseRequest.createUserCategory(name, onSuccess, onError);
+    },
+
+    /**
+     * 用途说明：为选中的媒体设置唯一用户分类，0 表示移出分类。
+     * 入参说明：filePaths (Array<string>) - 媒体路径；categoryId (number) - 分类主键；
+     *           onSuccess (Function) - 成功回调；onError (Function) - 失败回调。
+     * 返回值说明：无
+     */
+    assignUserCategory(filePaths, categoryId, onSuccess, onError) {
+        AlbumBrowseRequest.assignUserCategory(filePaths, categoryId, onSuccess, onError);
+    },
+
+    /**
+     * 用途说明：收藏或取消收藏当前用户的一张媒体。
+     * 入参说明：filePath (string) - 媒体路径；favorite (boolean) - 是否收藏；
+     *           onSuccess (Function) - 成功回调；onError (Function) - 失败回调。
+     * 返回值说明：无
+     */
+    toggleFavorite(filePath, favorite, onSuccess, onError) {
+        AlbumBrowseRequest.toggleFavorite(filePath, favorite, onSuccess, onError);
     }
 };
 
@@ -351,6 +407,10 @@ const UIController = {
             axisTitle: document.getElementById('album-axis-title'),
             sortFilter: document.getElementById('album-sort-filter'),
             typeFilter: document.getElementById('album-type-filter'),
+            typeImageCheckbox: document.getElementById('album-type-image'),
+            typeVideoCheckbox: document.getElementById('album-type-video'),
+            categoryFilter: document.getElementById('album-category-filter'),
+            favoriteFilter: document.getElementById('album-favorite-filter'),
             pageSizeFilter: document.getElementById('album-page-size-filter'),
             columnFilter: document.getElementById('album-column-filter'),
             totalCount: document.getElementById('album-total-count'),
@@ -365,6 +425,7 @@ const UIController = {
             selectionBar: document.getElementById('album-selection-bar'),
             selectedCount: document.getElementById('album-selected-count'),
             downloadSelectedBtn: document.getElementById('btn-download-selected'),
+            categorySelectedBtn: document.getElementById('btn-category-selected'),
             deleteSelectedBtn: document.getElementById('btn-delete-selected'),
             cancelSelectionBtn: document.getElementById('btn-cancel-selection'),
             correctSelectedBtn: document.getElementById('btn-correct-selected'),
@@ -412,23 +473,42 @@ const UIController = {
             batchCorrectionMore: document.getElementById('album-batch-correction-more'),
             batchCorrectionMoreBtn: document.getElementById('album-batch-correction-more-btn'),
             batchCorrectionCancel: document.getElementById('album-batch-correction-cancel'),
-            batchCorrectionSave: document.getElementById('album-batch-correction-save')
+            batchCorrectionSave: document.getElementById('album-batch-correction-save'),
+            categoryMask: document.getElementById('album-category-mask'),
+            categoryCount: document.getElementById('album-category-count'),
+            categoryClose: document.getElementById('album-category-close'),
+            categoryLoading: document.getElementById('album-category-loading'),
+            categoryError: document.getElementById('album-category-error'),
+            categoryErrorText: document.getElementById('album-category-error-text'),
+            categoryRetry: document.getElementById('album-category-retry'),
+            categoryList: document.getElementById('album-category-list'),
+            categoryCreate: document.getElementById('album-category-create'),
+            categoryNameInput: document.getElementById('album-category-name'),
+            categoryAddBtn: document.getElementById('album-category-add'),
+            categoryCancel: document.getElementById('album-category-cancel'),
+            categorySave: document.getElementById('album-category-save')
         };
 
         this.initObservers();
         this.bindCorrectionEvents();
         this.bindPhotoCorrectionEvents();
         this.bindBatchCorrectionEvents();
+        this.bindCategoryEvents();
         this.bindTypeFilter();
+        this.bindCategoryFilter();
+        this.bindFavoriteFilter();
         this.bindSortFilter();
         this.bindPageSizeFilter();
         this.bindColumnFilter();
         this.bindSidebarResize();
         this.bindSidebarToggle();
+        this.bindSidebarOutsideClose();
         document.addEventListener('appearance:languagechange', () => {
             this.updatePersonContext();
             this.updateAxisMode();
             this.updateEmptyState();
+            this.renderCategoryFilter();
+            this.renderCategoryAssign();
             this.loadAxis();
         });
         this.updatePersonContext();
@@ -549,18 +629,90 @@ const UIController = {
     },
 
     /**
-     * 用途说明：绑定时间轴上方的媒体类型筛选下拉框，切换后重置分页并按类型重新加载。
+     * 用途说明：绑定媒体类型多选复选框，切换后重置分页并按当前勾选类型重新加载。
      * 入参说明：无
      * 返回值说明：无
      */
     bindTypeFilter() {
-        const select = this.elements.typeFilter;
-        if (!select) return;
-        select.value = State.fileType;
-        select.onchange = () => {
-            State.fileType = select.value || '';
+        const imageCheckbox = this.elements.typeImageCheckbox;
+        const videoCheckbox = this.elements.typeVideoCheckbox;
+        if (!imageCheckbox || !videoCheckbox) return;
+        imageCheckbox.checked = State.fileTypes.has('image');
+        videoCheckbox.checked = State.fileTypes.has('video');
+        /** @type {(event: Event) => void} */
+        const handleChange = () => {
+            /** @type {Set<string>} */
+            const nextTypes = new Set();
+            if (imageCheckbox.checked) nextTypes.add('image');
+            if (videoCheckbox.checked) nextTypes.add('video');
+            const currentKey = Array.from(State.fileTypes).sort().join(',');
+            const nextKey = Array.from(nextTypes).sort().join(',');
+            if (currentKey === nextKey) return;
+            State.fileTypes = nextTypes;
             App.loadFirstPage();
         };
+        imageCheckbox.onchange = handleChange;
+        videoCheckbox.onchange = handleChange;
+    },
+
+    /**
+     * 用途说明：绑定分类筛选下拉框，切换后按分类重新加载列表与标尺。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    bindCategoryFilter() {
+        const select = this.elements.categoryFilter;
+        if (!select) return;
+        select.value = String(State.userCategoryId);
+        select.onchange = () => {
+            /** @type {number} */
+            const categoryId = Number(select.value);
+            State.userCategoryId = Number.isInteger(categoryId) && categoryId > 0 ? categoryId : 0;
+            App.loadFirstPage();
+        };
+    },
+
+    /**
+     * 用途说明：绑定“仅显示收藏”筛选复选框，切换后重置分页并重新加载。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    bindFavoriteFilter() {
+        const checkbox = this.elements.favoriteFilter;
+        if (!checkbox) return;
+        checkbox.checked = State.favoriteOnly;
+        checkbox.onchange = () => {
+            State.favoriteOnly = checkbox.checked;
+            App.loadFirstPage();
+        };
+    },
+
+    /**
+     * 用途说明：渲染分类筛选下拉框选项，保留当前选中分类；分类被删除时回退到全部分类。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    renderCategoryFilter() {
+        const select = this.elements.categoryFilter;
+        if (!select) return;
+        /** @type {Set<number>} */
+        const validIds = new Set(State.userCategories.map(category => Number(category.id)));
+        if (State.userCategoryId > 0 && !validIds.has(State.userCategoryId)) {
+            State.userCategoryId = 0;
+        }
+        const fragment = document.createDocumentFragment();
+        const allOption = document.createElement('option');
+        allOption.value = '0';
+        allOption.textContent = I18nManager.t('album.filter_category_all');
+        fragment.appendChild(allOption);
+        State.userCategories.forEach(category => {
+            const option = document.createElement('option');
+            option.value = String(category.id);
+            option.textContent = category.name;
+            fragment.appendChild(option);
+        });
+        select.replaceChildren(fragment);
+        select.value = String(State.userCategoryId);
     },
 
     /**
@@ -851,6 +1003,26 @@ const UIController = {
     },
 
     /**
+     * 用途说明：点击侧边栏之外的列表或页面空白区域时收起侧边栏，避免遮挡内容。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    bindSidebarOutsideClose() {
+        document.addEventListener('click', (event) => {
+            if (!State.sidebarVisible) return;
+            const timeline = this.elements.timeline;
+            const toggle = this.elements.sidebarToggle;
+            /** @type {Node} */
+            const target = event.target;
+            if (timeline && timeline.contains(target)) return;
+            if (toggle && toggle.contains(target)) return;
+            if (!timeline) return;
+            State.sidebarVisible = false;
+            this.updateSidebarVisibility();
+        });
+    },
+
+    /**
      * 用途说明：同步侧边栏、布局与开关状态；文件大小排序无标尺，保留设置区并隐藏标尺开关。
      * 入参说明：无
      * 返回值说明：无
@@ -1042,6 +1214,189 @@ const UIController = {
                 this.closeBatchCorrection();
             }
         });
+    },
+
+    /**
+     * 用途说明：绑定相册分类弹窗的关闭、重试、取消、保存与新建分类事件。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    bindCategoryEvents() {
+        if (this.elements.categoryClose) this.elements.categoryClose.onclick = () => this.closeCategoryAssign();
+        if (this.elements.categoryCancel) this.elements.categoryCancel.onclick = () => this.closeCategoryAssign();
+        if (this.elements.categoryRetry) this.elements.categoryRetry.onclick = () => App.loadCategoryAssignData();
+        if (this.elements.categorySave) this.elements.categorySave.onclick = () => App.saveCategoryAssign();
+        if (this.elements.categoryAddBtn) {
+            this.elements.categoryAddBtn.onclick = () => App.createCategoryFromModal();
+        }
+        if (this.elements.categoryNameInput) {
+            this.elements.categoryNameInput.onkeydown = (event) => {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    App.createCategoryFromModal();
+                }
+            };
+        }
+        if (this.elements.categoryMask) {
+            this.elements.categoryMask.addEventListener('click', (event) => {
+                if (event.target === this.elements.categoryMask) this.closeCategoryAssign();
+            });
+        }
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && this.elements.categoryMask
+                && !this.elements.categoryMask.classList.contains('hidden')) {
+                event.stopImmediatePropagation();
+                this.closeCategoryAssign();
+            }
+        });
+    },
+
+    /**
+     * 用途说明：重置并显示相册分类弹窗，默认沿用选中媒体共同拥有的分类。
+     * 入参说明：paths (Array<string>) - 待设置分类的媒体路径列表。
+     * 返回值说明：无
+     */
+    showCategoryAssign(paths) {
+        /** @type {Object} */
+        const categoryState = State.categoryAssign;
+        categoryState.paths = Array.isArray(paths) ? paths.slice() : [];
+        categoryState.selectedId = this.resolveCommonCategoryId(categoryState.paths);
+        categoryState.loading = true;
+        categoryState.saving = false;
+        categoryState.errorMessage = '';
+        if (this.elements.categoryNameInput) this.elements.categoryNameInput.value = '';
+        if (this.elements.categoryMask) {
+            this.elements.categoryMask.classList.remove('hidden');
+            this.elements.categoryMask.setAttribute('aria-hidden', 'false');
+        }
+        document.body.classList.add('album-correction-open');
+        this.renderCategoryAssign();
+    },
+
+    /**
+     * 用途说明：关闭相册分类弹窗并废弃未完成请求，保存过程中禁止关闭。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    closeCategoryAssign() {
+        /** @type {Object} */
+        const categoryState = State.categoryAssign;
+        if (categoryState.saving) return;
+        categoryState.requestToken++;
+        categoryState.paths = [];
+        categoryState.loading = false;
+        categoryState.errorMessage = '';
+        if (this.elements.categoryMask) {
+            this.elements.categoryMask.classList.add('hidden');
+            this.elements.categoryMask.setAttribute('aria-hidden', 'true');
+        }
+        document.body.classList.remove('album-correction-open');
+    },
+
+    /**
+     * 用途说明：计算选中媒体共同拥有的分类主键；分类不一致时回退为移出分类。
+     * 入参说明：paths (Array<string>) - 媒体路径列表。
+     * 返回值说明：number - 共同分类主键，0 表示无共同分类或需要移出分类。
+     */
+    resolveCommonCategoryId(paths) {
+        /** @type {Set<string>} */
+        const selectedPaths = new Set(paths);
+        /** @type {Set<number>} */
+        const categoryIds = new Set();
+        State.items.forEach(item => {
+            if (!selectedPaths.has(item.file_path)) return;
+            categoryIds.add(Number(item.user_category_id) || 0);
+        });
+        return categoryIds.size === 1 ? Array.from(categoryIds)[0] : 0;
+    },
+
+    /**
+     * 用途说明：渲染相册分类弹窗的数量、加载、错误、分类单选列表与新建分类区域。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    renderCategoryAssign() {
+        /** @type {Object} */
+        const categoryState = State.categoryAssign;
+        if (!this.elements.categoryMask) return;
+        if (this.elements.categoryCount) {
+            this.elements.categoryCount.textContent = I18nManager.t(
+                'album.category_assign_count', { count: categoryState.paths.length }
+            );
+        }
+        const hasError = Boolean(categoryState.errorMessage);
+        if (this.elements.categoryLoading) {
+            this.elements.categoryLoading.classList.toggle('hidden', !categoryState.loading);
+        }
+        if (this.elements.categoryError) {
+            this.elements.categoryError.classList.toggle('hidden', !hasError);
+        }
+        if (this.elements.categoryErrorText && categoryState.errorMessage) {
+            this.elements.categoryErrorText.textContent = categoryState.errorMessage;
+        }
+        if (this.elements.categoryList) {
+            this.elements.categoryList.classList.toggle('hidden', categoryState.loading || hasError);
+            this.renderCategoryOptions();
+        }
+        if (this.elements.categoryCreate) {
+            this.elements.categoryCreate.classList.toggle(
+                'hidden', !State.canManageCategories || categoryState.loading || hasError
+            );
+        }
+        if (this.elements.categoryNameInput) {
+            this.elements.categoryNameInput.disabled = categoryState.saving;
+        }
+        if (this.elements.categoryAddBtn) {
+            this.elements.categoryAddBtn.disabled = categoryState.saving;
+        }
+        if (this.elements.categorySave) {
+            this.elements.categorySave.disabled = categoryState.loading || categoryState.saving
+                || hasError || categoryState.paths.length === 0;
+        }
+    },
+
+    /**
+     * 用途说明：渲染分类单选列表，首项为“移出分类”，其余分类按“名称(数量)”显示。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    renderCategoryOptions() {
+        if (!this.elements.categoryList) return;
+        /** @type {Object} */
+        const categoryState = State.categoryAssign;
+        const fragment = document.createDocumentFragment();
+        /** @type {Array<Object>} */
+        const options = [{ id: 0, name: I18nManager.t('album.category_none'), photo_count: null }]
+            .concat(State.userCategories);
+        options.forEach(category => {
+            /** @type {number} */
+            const categoryId = Number(category.id) || 0;
+            const option = document.createElement('label');
+            option.className = 'album-category-option';
+            option.classList.toggle('is-selected', categoryState.selectedId === categoryId);
+
+            const radio = document.createElement('input');
+            radio.type = 'radio';
+            radio.name = 'album-category-option';
+            radio.value = String(categoryId);
+            radio.checked = categoryState.selectedId === categoryId;
+            radio.disabled = categoryState.saving;
+            radio.onchange = () => {
+                categoryState.selectedId = categoryId;
+                this.renderCategoryAssign();
+            };
+            option.appendChild(radio);
+
+            const name = document.createElement('span');
+            name.className = 'album-category-option-name';
+            // 分类名称后直接附带当前分类的媒体数量，例如“家人(78)”；移出分类不显示数量
+            name.textContent = category.photo_count === null || category.photo_count === undefined
+                ? category.name
+                : `${category.name}(${Number(category.photo_count) || 0})`;
+            option.appendChild(name);
+            fragment.appendChild(option);
+        });
+        this.elements.categoryList.replaceChildren(fragment);
     },
 
     /**
@@ -1571,6 +1926,22 @@ const UIController = {
         wrap.appendChild(placeholder);
         wrap.appendChild(img);
 
+        // 收藏按钮：左上角，红色实心表示已收藏，空心表示未收藏
+        const favoriteBtn = document.createElement('button');
+        favoriteBtn.type = 'button';
+        favoriteBtn.className = 'album-card-favorite';
+        favoriteBtn.classList.toggle('is-favorite', Boolean(item.is_favorite));
+        favoriteBtn.title = I18nManager.t(item.is_favorite ? 'album.favorite_remove' : 'album.favorite_add');
+        const favoriteIcon = document.createElement('span');
+        favoriteIcon.className = `theme-icon ${item.is_favorite ? 'icon-heart-filled' : 'icon-heart'}`;
+        favoriteIcon.setAttribute('aria-hidden', 'true');
+        favoriteBtn.appendChild(favoriteIcon);
+        favoriteBtn.onclick = (e) => {
+            e.stopPropagation();
+            App.toggleFavorite(item);
+        };
+        wrap.appendChild(favoriteBtn);
+
         if (item.file_type === 'video') {
             const badge = document.createElement('span');
             badge.className = 'album-type-badge';
@@ -1674,7 +2045,9 @@ const UIController = {
             item: item,
             img: img,
             placeholder: placeholder,
-            placeholderText: placeholderText
+            placeholderText: placeholderText,
+            favoriteBtn: favoriteBtn,
+            favoriteIcon: favoriteIcon
         });
 
         if (item.thumbnail_path) {
@@ -2388,6 +2761,24 @@ const UIController = {
     },
 
     /**
+     * 用途说明：同步指定卡片收藏按钮的图标、颜色与悬浮提示。
+     * 入参说明：filePath (string) - 媒体路径；favorite (boolean) - 是否已收藏。
+     * 返回值说明：无
+     */
+    setCardFavorite(filePath, favorite) {
+        const info = State.cardMap.get(filePath);
+        if (!info) return;
+        info.item.is_favorite = Boolean(favorite);
+        if (info.favoriteBtn) {
+            info.favoriteBtn.classList.toggle('is-favorite', Boolean(favorite));
+            info.favoriteBtn.title = I18nManager.t(favorite ? 'album.favorite_remove' : 'album.favorite_add');
+        }
+        if (info.favoriteIcon) {
+            info.favoriteIcon.className = `theme-icon ${favorite ? 'icon-heart-filled' : 'icon-heart'}`;
+        }
+    },
+
+    /**
      * 用途说明：打开媒体预览弹窗。
      * 入参说明：filePath (string) - 媒体路径。
      * 返回值说明：无
@@ -2415,7 +2806,14 @@ const UIController = {
                 && (State.personId > 0 || ['cat', 'undetected'].includes(State.category)),
             canShowCorrect: item => item.file_type !== 'video',
             showDetail: true,
+            showFavorite: true,
             buildMediaUrl: filePath => AlbumBrowseRequest.buildMediaUrl(filePath),
+            isFavorite: filePath => {
+                /** @type {Object|undefined} */
+                const item = State.items.find(entry => entry.file_path === filePath);
+                return Boolean(item && item.is_favorite);
+            },
+            onFavorite: (item, nextFavorite) => App.toggleFavorite(item, nextFavorite),
             isSelected: filePath => State.selected.has(filePath),
             getSelectedCount: () => State.selected.size,
             onSelect: (item, selected) => App.toggleSelection(item.file_path, selected),
@@ -2502,14 +2900,18 @@ const App = {
         API.getCurrentUser(
             (data) => {
                 State.repoPermission = data.repo_permission || '';
+                State.canManageCategories = data.is_admin === true || State.repoPermission === 'admin';
                 UIController.applyPermissionUI();
+                this.loadUserCategories(null, true);
                 this.loadFirstPage();
                 if (State.repoPermission === 'admin') this.checkScanStatus();
             },
             () => {
                 // 权限获取失败时按只读成员处理，避免误展示删除入口
                 State.repoPermission = '';
+                State.canManageCategories = false;
                 UIController.applyPermissionUI();
+                this.loadUserCategories(null, true);
                 this.loadFirstPage();
             }
         );
@@ -3176,9 +3578,15 @@ const App = {
      * 返回值说明：无
      */
     bindToolbarActions() {
-        const { downloadSelectedBtn, deleteSelectedBtn, cancelSelectionBtn, correctSelectedBtn } = UIController.elements;
+        const {
+            downloadSelectedBtn, deleteSelectedBtn, cancelSelectionBtn,
+            correctSelectedBtn, categorySelectedBtn
+        } = UIController.elements;
         if (downloadSelectedBtn) {
             downloadSelectedBtn.onclick = () => this.downloadFiles(Array.from(State.selected));
+        }
+        if (categorySelectedBtn) {
+            categorySelectedBtn.onclick = () => this.openCategoryAssign(Array.from(State.selected));
         }
         if (correctSelectedBtn) {
             correctSelectedBtn.onclick = () => this.openBatchCorrection();
@@ -3401,6 +3809,229 @@ const App = {
         }, (msg) => {
             console.error('Refill album page failed:', msg);
         });
+    },
+
+    /**
+     * 用途说明：加载当前仓库的相册用户分类，并同步分类筛选下拉框；分类筛选值失效时重新加载列表。
+     * 入参说明：onSuccess (Function|null) - 可选成功回调；silent (boolean) - 为 true 时失败不弹提示。
+     * 返回值说明：无
+     */
+    loadUserCategories(onSuccess, silent) {
+        /** @type {number} */
+        const previousCategoryId = State.userCategoryId;
+        API.listUserCategories((data) => {
+            State.userCategories = (data && data.items) || [];
+            UIController.renderCategoryFilter();
+            if (previousCategoryId !== State.userCategoryId) this.loadFirstPage();
+            if (typeof onSuccess === 'function') onSuccess();
+        }, (message) => {
+            if (!silent) Toast.show(message || I18nManager.t('album.category_load_failed'));
+        });
+    },
+
+    /**
+     * 用途说明：打开“加入分类”弹窗并加载分类列表，供多选操作栏调用。
+     * 入参说明：paths (Array<string>) - 待设置分类的媒体路径列表。
+     * 返回值说明：无
+     */
+    openCategoryAssign(paths) {
+        if (!paths || paths.length === 0) return;
+        UIController.showCategoryAssign(paths);
+        this.loadCategoryAssignData();
+    },
+
+    /**
+     * 用途说明：加载分类弹窗所需的用户分类列表，失败时在弹窗内展示错误与重试入口。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    loadCategoryAssignData() {
+        /** @type {Object} */
+        const categoryState = State.categoryAssign;
+        if (categoryState.paths.length === 0) return;
+        /** @type {number} */
+        const token = ++categoryState.requestToken;
+        categoryState.loading = true;
+        categoryState.saving = false;
+        categoryState.errorMessage = '';
+        UIController.renderCategoryAssign();
+        API.listUserCategories((data) => {
+            if (token !== categoryState.requestToken) return;
+            State.userCategories = (data && data.items) || [];
+            categoryState.loading = false;
+            UIController.renderCategoryFilter();
+            UIController.renderCategoryAssign();
+        }, (message) => {
+            if (token !== categoryState.requestToken) return;
+            categoryState.loading = false;
+            categoryState.errorMessage = message || I18nManager.t('album.category_load_failed');
+            UIController.renderCategoryAssign();
+        });
+    },
+
+    /**
+     * 用途说明：保存弹窗中选择的分类，0 表示将选中媒体移出分类；成功后同步卡片数据并刷新列表。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    saveCategoryAssign() {
+        /** @type {Object} */
+        const categoryState = State.categoryAssign;
+        if (categoryState.paths.length === 0 || categoryState.loading
+            || categoryState.saving || categoryState.errorMessage) return;
+        /** @type {number} */
+        const token = categoryState.requestToken;
+        /** @type {Array<string>} */
+        const paths = categoryState.paths.slice();
+        /** @type {number} */
+        const categoryId = categoryState.selectedId;
+        categoryState.saving = true;
+        UIController.renderCategoryAssign();
+        API.assignUserCategory(paths, categoryId, (data) => {
+            if (token !== categoryState.requestToken) return;
+            categoryState.saving = false;
+            /** @type {Object} */
+            const result = data || {};
+            /** @type {Array<string>} */
+            const updatedPaths = Array.isArray(result.updated_paths) && result.updated_paths.length > 0
+                ? result.updated_paths : paths;
+            UIController.closeCategoryAssign();
+            Toast.show(categoryId > 0
+                ? I18nManager.t('album.category_assign_success', {
+                    name: result.category_name || '',
+                    count: Number(result.updated_count) || updatedPaths.length
+                })
+                : I18nManager.t('album.category_remove_success', {
+                    count: Number(result.removed_count) || updatedPaths.length
+                }));
+            this.applyUserCategoryResult(updatedPaths, categoryId);
+        }, (message) => {
+            if (token !== categoryState.requestToken) return;
+            categoryState.saving = false;
+            UIController.renderCategoryAssign();
+            Toast.show(message || I18nManager.t('album.category_assign_failed'));
+        });
+    },
+
+    /**
+     * 用途说明：在分类弹窗中新建分类，创建成功后自动选中并刷新分类列表。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    createCategoryFromModal() {
+        if (!State.canManageCategories) return;
+        /** @type {Object} */
+        const categoryState = State.categoryAssign;
+        if (categoryState.saving) return;
+        /** @type {HTMLInputElement|null} */
+        const input = UIController.elements.categoryNameInput;
+        /** @type {string} */
+        const name = input ? input.value.trim() : '';
+        if (!name) {
+            Toast.show(I18nManager.t('album.category_name_required'));
+            return;
+        }
+        if (name.length > 30) {
+            Toast.show(I18nManager.t('album.category_name_too_long'));
+            return;
+        }
+        categoryState.saving = true;
+        UIController.renderCategoryAssign();
+        API.createUserCategory(name, (data) => {
+            categoryState.saving = false;
+            /** @type {Object} */
+            const created = data || {};
+            /** @type {number} */
+            const createdId = Number(created.id) || 0;
+            if (input) input.value = '';
+            State.userCategories = State.userCategories.concat([{
+                id: createdId,
+                name: created.name || name,
+                photo_count: Number(created.photo_count) || 0
+            }]);
+            categoryState.selectedId = createdId;
+            UIController.renderCategoryFilter();
+            UIController.renderCategoryAssign();
+            Toast.show(I18nManager.t('album.category_create_success', { name: created.name || name }));
+        }, (message) => {
+            categoryState.saving = false;
+            UIController.renderCategoryAssign();
+            Toast.show(message || I18nManager.t('album.category_create_failed'));
+        });
+    },
+
+    /**
+     * 用途说明：分类保存成功后更新本地媒体分类，并在分类筛选生效时移除不再符合条件的卡片。
+     * 入参说明：updatedPaths (Array<string>) - 已更新的媒体路径；categoryId (number) - 目标分类主键，0 表示移出分类。
+     * 返回值说明：无
+     */
+    applyUserCategoryResult(updatedPaths, categoryId) {
+        /** @type {Set<string>} */
+        const updatedSet = new Set(updatedPaths);
+        State.items.forEach(item => {
+            if (updatedSet.has(item.file_path)) item.user_category_id = categoryId;
+        });
+        this.loadUserCategories(null, true);
+        if (State.userCategoryId <= 0 || State.userCategoryId === categoryId) return;
+        /** @type {number} */
+        const removedCount = State.items.filter(item => updatedSet.has(item.file_path)).length;
+        State.items = State.items.filter(item => !updatedSet.has(item.file_path));
+        State.total = Math.max(0, State.total - removedCount);
+        /** @type {Object|null} */
+        const previewItem = MediaPreview.getCurrentItem();
+        if (previewItem && updatedSet.has(previewItem.file_path)) UIController.closePreview();
+        UIController.removeByPaths(updatedPaths);
+        UIController.updateSelectionBar();
+        UIController.loadAxis();
+        if (State.hasMore) this.refillCurrentPage();
+    },
+
+    /**
+     * 用途说明：收藏或取消收藏指定媒体，成功后同步卡片与预览按钮；仅显示收藏时移除取消收藏的卡片。
+     * 入参说明：item (Object) - 媒体项；nextFavorite (boolean) - 可选目标状态，缺省时取反当前状态。
+     * 返回值说明：无
+     */
+    toggleFavorite(item, nextFavorite) {
+        if (!item || !item.file_path) return;
+        /** @type {string} */
+        const filePath = item.file_path;
+        if (State.favoriteBusy.has(filePath)) return;
+        /** @type {boolean} */
+        const favorite = typeof nextFavorite === 'boolean' ? nextFavorite : !Boolean(item.is_favorite);
+        State.favoriteBusy.add(filePath);
+        API.toggleFavorite(filePath, favorite, (data) => {
+            State.favoriteBusy.delete(filePath);
+            /** @type {boolean} */
+            const actual = data && typeof data.is_favorite === 'boolean' ? data.is_favorite : favorite;
+            /** @type {Object} */
+            const target = State.items.find(entry => entry.file_path === filePath) || item;
+            target.is_favorite = actual;
+            UIController.setCardFavorite(filePath, actual);
+            MediaPreview.syncFavorite();
+            Toast.show(I18nManager.t(actual ? 'album.favorite_added' : 'album.favorite_removed'));
+            if (State.favoriteOnly && !actual) this.removeFavoriteItem(filePath);
+        }, (message) => {
+            State.favoriteBusy.delete(filePath);
+            Toast.show(message || I18nManager.t('album.favorite_update_failed'));
+        });
+    },
+
+    /**
+     * 用途说明：在“仅显示收藏”筛选下移除已取消收藏的卡片，并补齐当前页。
+     * 入参说明：filePath (string) - 已取消收藏的媒体路径。
+     * 返回值说明：无
+     */
+    removeFavoriteItem(filePath) {
+        if (!State.items.some(item => item.file_path === filePath)) return;
+        State.items = State.items.filter(item => item.file_path !== filePath);
+        State.total = Math.max(0, State.total - 1);
+        /** @type {Object|null} */
+        const previewItem = MediaPreview.getCurrentItem();
+        if (previewItem && previewItem.file_path === filePath) UIController.closePreview();
+        UIController.removeByPaths([filePath]);
+        UIController.updateSelectionBar();
+        UIController.loadAxis();
+        if (State.hasMore) this.refillCurrentPage();
     },
 
     /**

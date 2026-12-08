@@ -82,7 +82,12 @@ class FileIndexProcessor(BaseDBProcessor):
                 if changed_paths:
                     # 延迟导入避免数据库处理器模块初始化时形成循环依赖。
                     from backend.db.processor.face_data_processor import FaceDataProcessor
+                    from backend.db.processor.album_favorite_processor import AlbumFavoriteProcessor
+                    from backend.db.processor.album_user_category_processor import AlbumUserCategoryProcessor
                     FaceDataProcessor.delete_by_paths(changed_paths, conn=tx)
+                    # 文件内容已变化时旧分类与收藏不再代表新内容，同一事务内清理。
+                    AlbumUserCategoryProcessor.delete_assignments_by_paths(changed_paths, conn=tx)
+                    AlbumFavoriteProcessor.delete_by_paths(changed_paths, conn=tx)
                 data: List[tuple] = [
                     (
                         item.file_path, item.file_name, item.file_md5, item.file_size,
@@ -546,6 +551,39 @@ class FileIndexProcessor(BaseDBProcessor):
         return condition, params
 
     @staticmethod
+    def _album_user_filter(user_category_id: Optional[int],
+                           favorite_user_id: Optional[int],
+                           table_name: str) -> Tuple[str, List[object]]:
+        """
+        用途说明：生成相册用户分类筛选与用户收藏筛选条件，均通过 EXISTS 判断且不重复返回媒体。
+        入参说明：
+            user_category_id (Optional[int]) - 可选用户分类主键，非空时仅返回归属该分类的媒体。
+            favorite_user_id (Optional[int]) - 可选用户主键，非空时仅返回该用户已收藏的媒体。
+            table_name (str) - 文件索引表名或别名。
+        返回值说明：Tuple[str, List[object]] - SQL 条件与参数列表；无筛选时返回空条件。
+        """
+        file_index: type = DBConstants.FileIndex
+        conditions: List[str] = []
+        params: List[object] = []
+        if user_category_id is not None:
+            photo_category: type = DBConstants.AlbumUserPhotoCategory
+            conditions.append(
+                f" AND EXISTS (SELECT 1 FROM {photo_category.TABLE_NAME} pc "
+                f"WHERE pc.{photo_category.COL_FILE_PATH} = {table_name}.{file_index.COL_FILE_PATH} "
+                f"AND pc.{photo_category.COL_CATEGORY_ID} = ?)"
+            )
+            params.append(user_category_id)
+        if favorite_user_id is not None:
+            favorite: type = DBConstants.AlbumUserFavorite
+            conditions.append(
+                f" AND EXISTS (SELECT 1 FROM {favorite.TABLE_NAME} fav "
+                f"WHERE fav.{favorite.COL_FILE_PATH} = {table_name}.{file_index.COL_FILE_PATH} "
+                f"AND fav.{favorite.COL_USER_ID} = ?)"
+            )
+            params.append(favorite_user_id)
+        return ''.join(conditions), params
+
+    @staticmethod
     def get_photo_category_counts() -> PhotoCategoryCountsResult:
         """
         用途说明：统计人物、猫和未检出入口的有效照片数，人工分类优先且多脸照片只计一次。
@@ -696,7 +734,9 @@ class FileIndexProcessor(BaseDBProcessor):
                              last_path: str = '', anchor_path: str = '',
                              before_path: str = '',
                              person_id: Optional[int] = None,
-                             category: str = '') -> CursorPaginationResult[FileIndexDBModel]:
+                             category: str = '',
+                             user_category_id: Optional[int] = None,
+                             favorite_user_id: Optional[int] = None) -> CursorPaginationResult[FileIndexDBModel]:
         """
         用途说明：按媒体路径游标或锚点查询相册数据，排除回收站文件并按文件名搜索；
                    支持相册时间、文件名首字母与文件大小三种全局排序，不使用页码。
@@ -711,6 +751,8 @@ class FileIndexProcessor(BaseDBProcessor):
             before_path (str): 向上锚点路径，取该媒体之前最近一批数据。
             person_id (Optional[int]): 可选人物 ID，通过 EXISTS 过滤且不重复返回多脸照片。
             category (str): 可选照片分类，cat 表示含猫图片，undetected 表示已识别但无脸无猫图片。
+            user_category_id (Optional[int]): 可选用户分类主键，仅返回归属该分类的媒体。
+            favorite_user_id (Optional[int]): 可选用户主键，仅返回该用户已收藏的媒体。
         返回值说明：CursorPaginationResult[FileIndexDBModel] - 不包含页码的游标分页结果对象。
         """
         table_name: str = DBConstants.FileIndex.TABLE_NAME
@@ -764,6 +806,11 @@ class FileIndexProcessor(BaseDBProcessor):
         )
         where_sql += category_filter
         query_params.extend(category_params)
+        user_filter, user_params = FileIndexProcessor._album_user_filter(
+            user_category_id, favorite_user_id, table_name
+        )
+        where_sql += user_filter
+        query_params.extend(user_params)
 
         count_query: str = f"SELECT COUNT(*) as total FROM {table_name} WHERE {where_sql}"
         total_res: Optional[dict] = BaseDBProcessor._execute(
@@ -781,10 +828,10 @@ class FileIndexProcessor(BaseDBProcessor):
             cursor_query: str = (
                 f"SELECT {primary_expression} AS cursor_primary, "
                 f"{col_name} AS cursor_name, {col_id} AS cursor_id "
-                f"FROM {table_name} WHERE {col_path} = ?{category_filter}"
+                f"FROM {table_name} WHERE {col_path} = ?{category_filter}{user_filter}"
             )
             cursor_row: Optional[dict] = BaseDBProcessor._execute(
-                cursor_query, (cursor_path, *category_params), is_query=True, fetch_one=True
+                cursor_query, (cursor_path, *category_params, *user_params), is_query=True, fetch_one=True
             )
             if not cursor_row:
                 return CursorPaginationResult(
@@ -845,7 +892,9 @@ class FileIndexProcessor(BaseDBProcessor):
                        search_query: str, file_types: List[str],
                        year: str = '', month: int = 0,
                        person_id: Optional[int] = None,
-                       category: str = '') -> List[AlbumAxisItemDBModel]:
+                       category: str = '',
+                       user_category_id: Optional[int] = None,
+                       favorite_user_id: Optional[int] = None) -> List[AlbumAxisItemDBModel]:
         """
         用途说明：聚合相册年份、月份、日期或文件名首字母轴，并返回每组首条媒体路径。
         入参说明：
@@ -858,6 +907,8 @@ class FileIndexProcessor(BaseDBProcessor):
             month (int): 日期轴所属月份。
             person_id (Optional[int]): 可选人物 ID，通过 EXISTS 过滤且不重复聚合多脸照片。
             category (str): 可选照片分类，cat 表示含猫图片，undetected 表示已识别但无脸无猫图片。
+            user_category_id (Optional[int]): 可选用户分类主键，仅聚合归属该分类的媒体。
+            favorite_user_id (Optional[int]): 可选用户主键，仅聚合该用户已收藏的媒体。
         返回值说明：List[AlbumAxisItemDBModel] - 轴分组、首条路径和媒体数量。
         """
         table_name: str = DBConstants.FileIndex.TABLE_NAME
@@ -882,6 +933,11 @@ class FileIndexProcessor(BaseDBProcessor):
         )
         where_sql += category_filter
         query_params.extend(category_params)
+        user_filter, user_params = FileIndexProcessor._album_user_filter(
+            user_category_id, favorite_user_id, table_name
+        )
+        where_sql += user_filter
+        query_params.extend(user_params)
 
         valid_time_sql: str = (
             f"(length(COALESCE({time_expression}, '')) >= 10 "

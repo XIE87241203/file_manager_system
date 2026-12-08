@@ -8,6 +8,8 @@ from backend.common.log_utils import LogUtils
 from backend.common.utils import Utils
 from backend.db.db_operations import DBOperations
 from backend.db.db_constants import DBConstants
+from backend.db.processor.album_favorite_processor import AlbumFavoriteProcessor
+from backend.db.processor.album_user_category_processor import AlbumUserCategoryProcessor
 from backend.db.processor.file_index_processor import FileIndexProcessor
 from backend.file_repository.thumbnail.thumbnail_path_utils import ThumbnailPathUtils
 from backend.model.album_item_result import AlbumItemResult
@@ -48,7 +50,11 @@ class AlbumService:
                        search_query: str, file_type: str = '', last_path: str = '',
                        anchor_path: str = '', before_path: str = '',
                        person_id: Optional[int] = None,
-                       category: str = '') -> CursorPaginationResult[AlbumItemResult]:
+                       category: str = '',
+                       file_types: Optional[List[str]] = None,
+                       user_category_id: Optional[int] = None,
+                       favorite_only: bool = False,
+                       user_id: Optional[int] = None) -> CursorPaginationResult[AlbumItemResult]:
         """
         用途说明：按媒体路径游标查询相册媒体列表，并将数据库模型转换为 API 返回数据。
         入参说明：
@@ -56,38 +62,54 @@ class AlbumService:
             sort_by (str): 排序字段，可选 album_time、file_name、file_size。
             order_asc (bool): 是否升序。
             search_query (str): 文件名搜索关键词。
-            file_type (str): 媒体类型筛选，空串为全部，可选 image（仅图片）/ video（仅视频）。
+            file_type (str): 兼容旧接口的单选媒体类型，空串为全部，可选 image / video。
             last_path (str): 向下游标路径，空字符串表示首批数据。
             anchor_path (str): 定位锚点路径，从该媒体开始包含式取数。
             before_path (str): 向上锚点路径，取该媒体之前最近一批数据。
             person_id (Optional[int]): 可选人物 ID，仅返回该人物的有效照片。
             category (str): 可选照片分类，cat 表示含猫照片，undetected 表示无脸无猫照片。
+            file_types (Optional[List[str]]): 多选媒体类型列表；None 表示沿用 file_type，空列表表示不返回任何媒体。
+            user_category_id (Optional[int]): 可选用户分类主键，仅返回归属该分类的媒体。
+            favorite_only (bool): 是否仅返回当前用户已收藏的媒体。
+            user_id (Optional[int]): 当前全局用户主键，未提供时不计算收藏状态。
         返回值说明：CursorPaginationResult[AlbumItemResult] - 不包含页码的相册游标分页结果。
         """
         safe_limit: int = min(500, max(1, limit))
-        # 按类型筛选：非法或空值回退为图片 + 视频全部类型
-        target_types: List[str] = AlbumService.MEDIA_TYPES
-        if file_type == FileType.IMAGE.value:
-            target_types = [FileType.IMAGE.value]
-        elif file_type == FileType.VIDEO.value:
-            target_types = [FileType.VIDEO.value]
+        target_types: List[str] = AlbumService._resolve_media_types(file_type, file_types)
+        # 多选媒体类型被全部取消时直接返回空结果，避免退化为不限类型而返回其他文件
+        if file_types is not None and not target_types:
+            return CursorPaginationResult(
+                total=0,
+                list=[],
+                limit=safe_limit,
+                sort_by=sort_by,
+                order='ASC' if order_asc else 'DESC'
+            )
+        favorite_user_id: Optional[int] = user_id if favorite_only and user_id is not None else None
 
         raw_result: CursorPaginationResult[FileIndexDBModel] = DBOperations.search_album_file_list(
             safe_limit, sort_by, order_asc, search_query, target_types,
-            last_path, anchor_path, before_path, person_id=person_id, category=category
+            last_path, anchor_path, before_path, person_id=person_id, category=category,
+            user_category_id=user_category_id, favorite_user_id=favorite_user_id
         )
+
+        paths: List[str] = [item.file_path for item in raw_result.list if item.file_path]
+        favorite_paths: set[str] = (
+            AlbumFavoriteProcessor.get_favorite_paths(user_id, paths) if user_id is not None else set()
+        )
+        category_map: dict[str, int] = AlbumUserCategoryProcessor.get_category_id_map(paths)
 
         items: List[AlbumItemResult] = []
         for item in raw_result.list:
-            file_type: str = item.file_type or ""
+            media_type: str = item.file_type or ""
             items.append(AlbumItemResult(
                 file_path=item.file_path,
                 file_name=item.file_name or os.path.basename(item.file_path),
                 filename_initial=FilenameSortUtils.get_initial(item.file_name or item.file_path),
-                file_type=file_type,
+                file_type=media_type,
                 file_size=item.file_size or 0,
                 thumbnail_path=item.thumbnail_path or None,
-                video_duration=item.video_duration if file_type == FileType.VIDEO.value else None,
+                video_duration=item.video_duration if media_type == FileType.VIDEO.value else None,
                 scan_time=item.scan_time,
                 file_mtime=None if item.file_mtime == DBConstants.FileIndex.NO_INFO_VALUE else item.file_mtime,
                 file_exif_time=(
@@ -97,7 +119,9 @@ class AlbumService:
                     None if item.file_location == DBConstants.FileIndex.NO_INFO_VALUE else item.file_location
                 ),
                 media_width=item.media_width if item.media_width and item.media_width > 0 else None,
-                media_height=item.media_height if item.media_height and item.media_height > 0 else None
+                media_height=item.media_height if item.media_height and item.media_height > 0 else None,
+                is_favorite=item.file_path in favorite_paths,
+                user_category_id=category_map.get(item.file_path)
             ))
 
         return CursorPaginationResult(
@@ -109,11 +133,33 @@ class AlbumService:
         )
 
     @staticmethod
+    def _resolve_media_types(file_type: str, file_types: Optional[List[str]]) -> List[str]:
+        """
+        用途说明：解析单选兼容参数或多选媒体类型参数，去重并保持图片、视频的固定顺序。
+        入参说明：
+            file_type (str): 旧版单选媒体类型，空串为全部。
+            file_types (Optional[List[str]]): 新版多选媒体类型；None 表示未提供。
+        返回值说明：List[str] - 合法的媒体类型列表；空列表表示不返回任何媒体。
+        """
+        if file_types is None:
+            if file_type == FileType.IMAGE.value:
+                return [FileType.IMAGE.value]
+            if file_type == FileType.VIDEO.value:
+                return [FileType.VIDEO.value]
+            return list(AlbumService.MEDIA_TYPES)
+        selected: set[str] = {item for item in file_types if item in AlbumService.MEDIA_TYPES}
+        return [item for item in AlbumService.MEDIA_TYPES if item in selected]
+
+    @staticmethod
     def get_axis(level: str, sort_by: str, order_asc: bool,
                  search_query: str, file_type: str = '',
                  year: str = '', month: int = 0,
                  person_id: Optional[int] = None,
-                 category: str = '') -> AlbumAxisResult:
+                 category: str = '',
+                 file_types: Optional[List[str]] = None,
+                 user_category_id: Optional[int] = None,
+                 favorite_only: bool = False,
+                 user_id: Optional[int] = None) -> AlbumAxisResult:
         """
         用途说明：获取相册年份、月份、日期或文件名首字母轴及每组首条媒体路径。
         入参说明：
@@ -121,24 +167,29 @@ class AlbumService:
             sort_by (str): 媒体排序字段，初始轴强制按文件名，时间轴强制按相册时间。
             order_asc (bool): 是否升序。
             search_query (str): 文件名搜索关键词。
-            file_type (str): 媒体类型筛选，空串为全部。
+            file_type (str): 兼容旧接口的单选媒体类型，空串为全部。
             year (str): 月份轴或日期轴所属年份。
             month (int): 日期轴所属月份。
             person_id (Optional[int]): 可选人物 ID，仅聚合该人物的有效照片。
             category (str): 可选照片分类，cat 表示含猫照片，undetected 表示无脸无猫照片。
+            file_types (Optional[List[str]]): 多选媒体类型列表；None 表示沿用 file_type。
+            user_category_id (Optional[int]): 可选用户分类主键，仅聚合归属该分类的媒体。
+            favorite_only (bool): 是否仅聚合当前用户已收藏的媒体。
+            user_id (Optional[int]): 当前全局用户主键。
         返回值说明：AlbumAxisResult - 轴层级与有数据的分组项列表。
         """
-        target_types: List[str] = AlbumService.MEDIA_TYPES
-        if file_type == FileType.IMAGE.value:
-            target_types = [FileType.IMAGE.value]
-        elif file_type == FileType.VIDEO.value:
-            target_types = [FileType.VIDEO.value]
+        target_types: List[str] = AlbumService._resolve_media_types(file_type, file_types)
+        # 多选媒体类型被全部取消时轴数据也必须为空，避免统计到其他文件类型
+        if file_types is not None and not target_types:
+            return AlbumAxisResult(level=level, items=[])
+        favorite_user_id: Optional[int] = user_id if favorite_only and user_id is not None else None
 
         axis_sort_by: str = 'file_name' if level == 'initial' else DBConstants.FileIndex.ALBUM_TIME_FIELD
         axis_order_asc: bool = True if level == 'initial' else order_asc
         raw_items: List[AlbumAxisItemDBModel] = DBOperations.get_album_axis(
             level, axis_sort_by, axis_order_asc, search_query, target_types, year, month,
-            person_id=person_id, category=category
+            person_id=person_id, category=category,
+            user_category_id=user_category_id, favorite_user_id=favorite_user_id
         )
         items: List[AlbumAxisItemResult] = [
             AlbumAxisItemResult(key=item.key, first_path=item.first_path, count=item.count)

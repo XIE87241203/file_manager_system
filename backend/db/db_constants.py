@@ -3,7 +3,7 @@ class DBConstants:
     用途：数据库表名及列名常量类，统一管理所有数据库结构相关的硬编码字符串
     """
 
-    DB_VERSION: int = 30  # 当前数据库版本，升级至 30 以保存人工照片分类结果
+    DB_VERSION: int = 31  # 当前数据库版本，升级至 31 以保存相册用户分类与用户收藏
 
     class VersionInfo:
         """用途：version_info 表相关的常量"""
@@ -233,6 +233,31 @@ class DBConstants:
         COL_ASSIGNED_AT: str = 'assigned_at'
         SOURCE_AUTO: str = 'auto'
         SOURCE_MANUAL: str = 'manual'
+
+    class AlbumUserCategory:
+        """用途：相册用户自定义分类表相关的常量（每个仓库独立维护，名称不区分大小写唯一）。"""
+        TABLE_NAME: str = 'album_user_categories'
+        COL_ID: str = 'id'
+        COL_NAME: str = 'name'
+        COL_CREATED_AT: str = 'created_at'
+        COL_UPDATED_AT: str = 'updated_at'
+        NAME_MAX_LENGTH: int = 30
+
+    class AlbumUserPhotoCategory:
+        """用途：相册媒体与用户分类的归属表相关的常量（每个文件最多归属一个分类）。"""
+        TABLE_NAME: str = 'album_user_photo_categories'
+        COL_FILE_PATH: str = 'file_path'
+        COL_FILE_MD5: str = 'file_md5'
+        COL_CATEGORY_ID: str = 'category_id'
+        COL_UPDATED_AT: str = 'updated_at'
+
+    class AlbumUserFavorite:
+        """用途：相册用户收藏表相关的常量（按全局用户独立保存，媒体可同时拥有用户分类）。"""
+        TABLE_NAME: str = 'album_user_favorites'
+        COL_USER_ID: str = 'user_id'
+        COL_FILE_PATH: str = 'file_path'
+        COL_FILE_MD5: str = 'file_md5'
+        COL_CREATED_AT: str = 'created_at'
 
     class Repository:
         """用途：repositories 主表相关的常量（多仓库元数据，存于独立主数据库）"""

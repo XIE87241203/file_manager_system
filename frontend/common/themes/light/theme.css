@@ -214,4 +214,6 @@
     --icon-trash: url("/common/themes/light/icons/trash_icon.svg");
     --icon-tune: url("/common/themes/light/icons/tune.svg");
     --icon-video: url("/common/themes/light/icons/video.svg");
+    --icon-heart: url("/common/themes/light/icons/heart.svg");
+    --icon-heart-filled: url("/common/themes/light/icons/heart_filled.svg");
 }

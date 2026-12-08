@@ -32,6 +32,7 @@
             <div id="album-selection-bar" class="album-selection-bar hidden">
                 <span id="album-selected-count" class="album-selected-count"></span>
                 <div class="album-selection-actions">
+                    <button id="btn-category-selected" class="album-bar-btn" data-i18n="album.category_assign_open"></button>
                     <button id="btn-download-selected" class="album-bar-btn" data-i18n="album.download_selected"></button>
                     <button id="btn-correct-selected" class="album-bar-btn hidden" data-i18n="album.correct_selected"></button>
                     <button id="btn-delete-selected" class="album-bar-btn album-bar-danger" data-i18n="album.delete_selected"></button>
@@ -58,7 +59,7 @@
                             </div>
                         </div>
 
-                        <!-- 底部设置区：排序、媒体类型、每页数量与显示列数 -->
+                        <!-- 底部设置区：排序、媒体类型多选、分类、收藏、每页数量与显示列数 -->
                         <div class="album-sidebar-settings">
                             <div class="album-toolbar">
                                 <select id="album-sort-filter" class="album-filter-select" data-i18n-title="album.sort_title" title="">
@@ -66,12 +67,26 @@
                                     <option value="file_name" data-i18n="album.sort_name"></option>
                                     <option value="file_size" data-i18n="album.sort_size"></option>
                                 </select>
-                                <!-- 媒体类型筛选下拉框：所有 / 仅图片 / 仅视频 -->
-                                <select id="album-type-filter" class="album-filter-select" data-i18n-title="album.filter_type_title" title="">
-                                    <option value="" data-i18n="album.filter_all"></option>
-                                    <option value="image" data-i18n="album.filter_image"></option>
-                                    <option value="video" data-i18n="album.filter_video"></option>
+                                <!-- 媒体类型筛选：复选框多选，可全部取消，全部取消时列表为空 -->
+                                <div id="album-type-filter" class="album-filter-group" data-i18n-title="album.filter_type_title" title="">
+                                    <label class="album-filter-check">
+                                        <input type="checkbox" id="album-type-image" value="image" checked>
+                                        <span data-i18n="album.filter_image"></span>
+                                    </label>
+                                    <label class="album-filter-check">
+                                        <input type="checkbox" id="album-type-video" value="video" checked>
+                                        <span data-i18n="album.filter_video"></span>
+                                    </label>
+                                </div>
+                                <!-- 分类筛选：用户自定义分类单选下拉框 -->
+                                <select id="album-category-filter" class="album-filter-select album-category-select" data-i18n-title="album.filter_category_title" title="">
+                                    <option value="0" data-i18n="album.filter_category_all"></option>
                                 </select>
+                                <!-- 收藏筛选：仅显示当前用户已收藏的媒体 -->
+                                <label class="album-filter-check album-favorite-filter" data-i18n-title="album.filter_favorite_title" title="">
+                                    <input type="checkbox" id="album-favorite-filter">
+                                    <span data-i18n="album.filter_favorite"></span>
+                                </label>
                                 <!-- 每页加载数量：由 JS 按 50～500、步长 10 生成选项 -->
                                 <select id="album-page-size-filter" class="album-filter-select album-page-size-select" data-i18n-title="album.page_size_title" title=""></select>
                                 <!-- 显示列数：默认自适应，用户可固定为 1～10 列 -->
@@ -249,6 +264,36 @@
         </div>
     </div>
 
+    <!-- 相册分类弹窗：为选中媒体设置唯一用户分类，支持取消勾选移出分类与管理员新建分类 -->
+    <div id="album-category-mask" class="modal-mask album-category-mask hidden" role="dialog" aria-modal="true" aria-labelledby="album-category-title" aria-hidden="true">
+        <div class="modal-content album-category-dialog">
+            <div class="album-correction-header">
+                <h3 id="album-category-title" class="album-correction-title" data-i18n="album.category_assign_title"></h3>
+                <button id="album-category-close" class="album-correction-close" type="button" data-i18n-title="common.close" title=""><span class="theme-icon icon-close" aria-hidden="true"></span></button>
+            </div>
+            <p id="album-category-count" class="album-batch-correction-count"></p>
+            <p class="album-correction-hint" data-i18n="album.category_assign_hint"></p>
+            <div id="album-category-loading" class="album-correction-status" role="status" aria-live="polite">
+                <div class="album-loading-spinner" aria-hidden="true"></div>
+                <span data-i18n="common.loading"></span>
+            </div>
+            <div id="album-category-error" class="album-correction-status album-correction-error hidden" role="alert">
+                <span id="album-category-error-text"></span>
+                <button id="album-category-retry" class="btn-secondary-large" type="button" data-i18n="album.correct_retry"></button>
+            </div>
+            <div id="album-category-list" class="album-category-list" role="radiogroup"></div>
+            <div id="album-category-create" class="album-category-create hidden">
+                <input type="text" id="album-category-name" class="input-field album-category-name-input"
+                       maxlength="30" data-i18n-placeholder="album.category_name_placeholder" placeholder="">
+                <button id="album-category-add" class="btn-secondary-large" type="button" data-i18n="album.category_add_button"></button>
+            </div>
+            <div class="album-correction-footer">
+                <button id="album-category-cancel" class="btn-secondary-large flex-1" type="button" data-i18n="common.cancel"></button>
+                <button id="album-category-save" class="btn-primary-large flex-1" type="button" data-i18n="common.save" disabled></button>
+            </div>
+        </div>
+    </div>
+
     <!-- 多语言资源 -->
     <script src="../common/i18n/zh.js"></script>
     <script src="../common/i18n/en.js"></script>
@@ -270,6 +315,6 @@
     <!-- 页面逻辑 -->
     <script src="photo_categories_request.js"></script>
     <script src="album_browse_request.js"></script>
-    <script src="album_browse.js?v=20261128-4"></script>
+    <script src="album_browse.js?v=20261208-3"></script>
 </body>
 </html>

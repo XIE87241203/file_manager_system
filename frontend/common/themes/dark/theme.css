@@ -215,4 +215,6 @@
     --icon-trash: url("/common/themes/dark/icons/trash_icon.svg");
     --icon-tune: url("/common/themes/dark/icons/tune.svg");
     --icon-video: url("/common/themes/dark/icons/video.svg");
+    --icon-heart: url("/common/themes/dark/icons/heart.svg");
+    --icon-heart-filled: url("/common/themes/dark/icons/heart_filled.svg");
 }

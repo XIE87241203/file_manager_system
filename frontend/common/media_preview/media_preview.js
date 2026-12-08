@@ -47,6 +47,9 @@ const MediaPreview = {
             showCorrect: false,
             canShowCorrect: () => true,
             showDetail: true,
+            showFavorite: false,
+            isFavorite: () => false,
+            onFavorite: null,
             closeOnImageClick: true,
             buildMediaUrl: filePath => `/api/album/media?path=${encodeURIComponent(filePath)}&token=${encodeURIComponent(Request.getCookie('token') || '')}&repo_id=${encodeURIComponent(typeof RepoContext !== 'undefined' ? RepoContext.get() : 1)}`,
             isSelected: () => false,
@@ -97,12 +100,25 @@ const MediaPreview = {
         const selectBtn = this.createIconButton('media-preview-btn media-preview-btn-select', 'icon-check', 'album.select_item');
         const selectedCount = document.createElement('span');
         selectedCount.className = 'media-preview-selected-count hidden';
+        const favoriteBtn = document.createElement('button');
+        favoriteBtn.type = 'button';
+        favoriteBtn.className = 'media-preview-favorite hidden';
+        favoriteBtn.dataset.titleKey = 'album.favorite';
+        favoriteBtn.title = I18nManager.t('album.favorite');
+        favoriteBtn.setAttribute('aria-label', favoriteBtn.title);
+        const favoriteIcon = document.createElement('span');
+        favoriteIcon.className = 'theme-icon icon-heart';
+        favoriteIcon.setAttribute('aria-hidden', 'true');
+        const favoriteLabel = document.createElement('span');
+        favoriteLabel.className = 'media-preview-favorite-label';
+        favoriteLabel.textContent = I18nManager.t('album.favorite');
+        favoriteBtn.append(favoriteIcon, favoriteLabel);
         const downloadBtn = this.createIconButton('media-preview-btn', 'icon-download', 'album.download');
         const correctBtn = this.createIconButton('media-preview-btn hidden', 'icon-tools', 'album.correct_open');
         const deleteBtn = this.createIconButton('media-preview-btn media-preview-btn-danger hidden', 'icon-trash', 'album.delete');
         const detailBtn = this.createIconButton('media-preview-btn', 'icon-info', 'album.detail_open');
         const closeBtn = this.createIconButton('media-preview-btn', 'icon-close', 'album.preview_close');
-        actions.append(selectBtn, selectedCount, downloadBtn, correctBtn, deleteBtn, detailBtn, closeBtn);
+        actions.append(selectBtn, selectedCount, favoriteBtn, downloadBtn, correctBtn, deleteBtn, detailBtn, closeBtn);
         top.append(this.name, actions);
 
         const prevBtn = this.createIconButton('media-preview-nav media-preview-prev', 'icon-chevron-left', 'album.preview_prev');
@@ -139,6 +155,9 @@ const MediaPreview = {
         this.elements = {
             selectBtn: selectBtn,
             selectedCount: selectedCount,
+            favoriteBtn: favoriteBtn,
+            favoriteIcon: favoriteIcon,
+            favoriteLabel: favoriteLabel,
             downloadBtn: downloadBtn,
             correctBtn: correctBtn,
             deleteBtn: deleteBtn,
@@ -221,6 +240,14 @@ const MediaPreview = {
             const item = this.getCurrentItem();
             if (item && this.options && typeof this.options.onDelete === 'function') this.options.onDelete(item);
         };
+        this.elements.favoriteBtn.onclick = () => {
+            const item = this.getCurrentItem();
+            if (!item || !this.options || typeof this.options.onFavorite !== 'function') return;
+            // 只把目标状态交给页面逻辑处理，等接口成功后再由页面更新数据并调用 syncFavorite，
+            // 避免接口失败时预览按钮出现与实际收藏状态不一致的乐观更新。
+            const nextFavorite = !this.options.isFavorite(item.file_path);
+            this.options.onFavorite(item, nextFavorite);
+        };
         this.elements.correctBtn.onclick = () => {
             const item = this.getCurrentItem();
             if (item && this.options && typeof this.options.onCorrect === 'function') this.options.onCorrect(item);
@@ -285,6 +312,7 @@ const MediaPreview = {
         this.elements.deleteBtn.classList.toggle('hidden', !this.options.showDelete);
         this.elements.correctBtn.classList.toggle('hidden', !this.options.showCorrect);
         this.elements.detailBtn.classList.toggle('hidden', !this.options.showDetail);
+        this.elements.favoriteBtn.classList.toggle('hidden', !this.options.showFavorite);
         this.elements.prevBtn.classList.toggle('hidden', !this.options.showNavigation || !hasMultiple);
         this.elements.nextBtn.classList.toggle('hidden', !this.options.showNavigation || !hasMultiple);
     },
@@ -306,6 +334,7 @@ const MediaPreview = {
         this.elements.correctBtn.classList.toggle('hidden', !this.options.showCorrect || !this.options.canShowCorrect(item));
         this.renderMedia(item);
         this.syncSelection();
+        this.syncFavorite();
     },
 
     /**
@@ -362,6 +391,25 @@ const MediaPreview = {
         const count = Number(this.options.getSelectedCount ? this.options.getSelectedCount() : 0);
         this.elements.selectedCount.textContent = I18nManager.t('album.selected_count', { count: count });
         this.elements.selectedCount.classList.toggle('hidden', count === 0 || !this.options.showSelect);
+    },
+
+    /**
+     * 用途说明：同步预览右上角收藏按钮的选中样式、图标与文案。
+     * 入参说明：无。
+     * 返回值说明：无。
+     */
+    syncFavorite() {
+        const item = this.getCurrentItem();
+        if (!item || !this.options || !this.elements.favoriteBtn) return;
+        const favorite = Boolean(this.options.isFavorite ? this.options.isFavorite(item.file_path) : item.is_favorite);
+        this.elements.favoriteBtn.classList.toggle('is-favorite', favorite);
+        this.elements.favoriteIcon.className = `theme-icon ${favorite ? 'icon-heart-filled' : 'icon-heart'}`;
+        this.elements.favoriteLabel.textContent = I18nManager.t(
+            favorite ? 'album.favorited' : 'album.favorite'
+        );
+        const title = I18nManager.t(favorite ? 'album.favorite_remove' : 'album.favorite_add');
+        this.elements.favoriteBtn.title = title;
+        this.elements.favoriteBtn.setAttribute('aria-label', title);
     },
 
     /**
@@ -462,6 +510,7 @@ const MediaPreview = {
             label.textContent = I18nManager.t(label.dataset.i18n);
         });
         this.syncSelection();
+        this.syncFavorite();
     },
 
     /**

@@ -7,6 +7,8 @@ from backend.common.i18n_utils import t
 from backend.db.db_constants import DBConstants
 from backend.db.db_manager import db_manager
 from backend.db.file_index_lifecycle_adapter import FileIndexLifecycleAdapter
+from backend.db.processor.album_favorite_processor import AlbumFavoriteProcessor
+from backend.db.processor.album_user_category_processor import AlbumUserCategoryProcessor
 from backend.db.processor.duplicate_group_processor import DuplicateGroupProcessor
 from backend.db.processor.face_data_processor import FaceDataProcessor
 from backend.db.processor.file_index_processor import FileIndexProcessor
@@ -207,12 +209,106 @@ class _PhotoCategoryOverrideAdapter(FileIndexLifecycleAdapter):
         return FileIndexChangeResult(index_name=_PhotoCategoryOverrideAdapter.index_name, affected_rows=0)
 
 
+class _AlbumUserCategoryAdapter(FileIndexLifecycleAdapter):
+    """
+    用途：相册用户分类适配器，负责移动时保留分类归属、永久删除时清理归属记录。
+    """
+
+    index_name: str = DBConstants.AlbumUserPhotoCategory.TABLE_NAME
+
+    @staticmethod
+    def move(changes: List[FileMoveInfo], conn: sqlite3.Connection) -> FileIndexChangeResult:
+        """
+        用途说明：文件移动或改名时同步迁移用户分类归属路径。
+        入参说明：changes (List[FileMoveInfo]) - 路径变更列表；conn (sqlite3.Connection) - 事务连接。
+        返回值说明：FileIndexChangeResult - 分类归属更新行数。
+        """
+        affected_rows: int = AlbumUserCategoryProcessor.update_paths(changes, conn=conn)
+        return FileIndexChangeResult(index_name=_AlbumUserCategoryAdapter.index_name, affected_rows=affected_rows)
+
+    @staticmethod
+    def delete(file_paths: List[str], conn: sqlite3.Connection) -> FileIndexChangeResult:
+        """
+        用途说明：永久删除文件时清理用户分类归属，回收站操作不调用此方法。
+        入参说明：file_paths (List[str]) - 文件路径列表；conn (sqlite3.Connection) - 事务连接。
+        返回值说明：FileIndexChangeResult - 分类归属删除行数。
+        """
+        affected_rows: int = AlbumUserCategoryProcessor.delete_assignments_by_paths(file_paths, conn=conn)
+        return FileIndexChangeResult(index_name=_AlbumUserCategoryAdapter.index_name, affected_rows=affected_rows)
+
+    @staticmethod
+    def recycle(file_paths: List[str], conn: sqlite3.Connection) -> FileIndexChangeResult:
+        """
+        用途说明：移入回收站时保留用户分类归属，恢复后继续生效。
+        入参说明：file_paths (List[str]) - 文件路径列表；conn (sqlite3.Connection) - 事务连接。
+        返回值说明：FileIndexChangeResult - 影响行数为 0。
+        """
+        return FileIndexChangeResult(index_name=_AlbumUserCategoryAdapter.index_name, affected_rows=0)
+
+    @staticmethod
+    def restore(file_paths: List[str], conn: sqlite3.Connection) -> FileIndexChangeResult:
+        """
+        用途说明：从回收站恢复时保留原用户分类归属。
+        入参说明：file_paths (List[str]) - 文件路径列表；conn (sqlite3.Connection) - 事务连接。
+        返回值说明：FileIndexChangeResult - 影响行数为 0。
+        """
+        return FileIndexChangeResult(index_name=_AlbumUserCategoryAdapter.index_name, affected_rows=0)
+
+
+class _AlbumFavoriteAdapter(FileIndexLifecycleAdapter):
+    """
+    用途：相册用户收藏适配器，负责移动时迁移全部用户收藏、永久删除时清理收藏记录。
+    """
+
+    index_name: str = DBConstants.AlbumUserFavorite.TABLE_NAME
+
+    @staticmethod
+    def move(changes: List[FileMoveInfo], conn: sqlite3.Connection) -> FileIndexChangeResult:
+        """
+        用途说明：文件移动或改名时同步迁移全部用户的收藏路径。
+        入参说明：changes (List[FileMoveInfo]) - 路径变更列表；conn (sqlite3.Connection) - 事务连接。
+        返回值说明：FileIndexChangeResult - 收藏记录更新行数。
+        """
+        affected_rows: int = AlbumFavoriteProcessor.update_paths(changes, conn=conn)
+        return FileIndexChangeResult(index_name=_AlbumFavoriteAdapter.index_name, affected_rows=affected_rows)
+
+    @staticmethod
+    def delete(file_paths: List[str], conn: sqlite3.Connection) -> FileIndexChangeResult:
+        """
+        用途说明：永久删除文件时清理全部用户对该文件的收藏。
+        入参说明：file_paths (List[str]) - 文件路径列表；conn (sqlite3.Connection) - 事务连接。
+        返回值说明：FileIndexChangeResult - 收藏记录删除行数。
+        """
+        affected_rows: int = AlbumFavoriteProcessor.delete_by_paths(file_paths, conn=conn)
+        return FileIndexChangeResult(index_name=_AlbumFavoriteAdapter.index_name, affected_rows=affected_rows)
+
+    @staticmethod
+    def recycle(file_paths: List[str], conn: sqlite3.Connection) -> FileIndexChangeResult:
+        """
+        用途说明：移入回收站时保留用户收藏，恢复后继续生效。
+        入参说明：file_paths (List[str]) - 文件路径列表；conn (sqlite3.Connection) - 事务连接。
+        返回值说明：FileIndexChangeResult - 影响行数为 0。
+        """
+        return FileIndexChangeResult(index_name=_AlbumFavoriteAdapter.index_name, affected_rows=0)
+
+    @staticmethod
+    def restore(file_paths: List[str], conn: sqlite3.Connection) -> FileIndexChangeResult:
+        """
+        用途说明：从回收站恢复时保留原用户收藏。
+        入参说明：file_paths (List[str]) - 文件路径列表；conn (sqlite3.Connection) - 事务连接。
+        返回值说明：FileIndexChangeResult - 影响行数为 0。
+        """
+        return FileIndexChangeResult(index_name=_AlbumFavoriteAdapter.index_name, affected_rows=0)
+
+
 # 固定注册顺序：主索引先执行，附属索引随后；人工分类独立于人脸识别结果保存。
 FILE_INDEX_LIFECYCLE_ADAPTERS: Tuple[FileIndexLifecycleAdapter, ...] = (
     _FileIndexAdapter(),
     _DuplicateIndexAdapter(),
     _FaceIndexAdapter(),
-    _PhotoCategoryOverrideAdapter()
+    _PhotoCategoryOverrideAdapter(),
+    _AlbumUserCategoryAdapter(),
+    _AlbumFavoriteAdapter()
 )
 
 

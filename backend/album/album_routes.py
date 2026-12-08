@@ -1,11 +1,12 @@
 import os
 from dataclasses import asdict
 from io import BytesIO
-from typing import Any, Optional, Tuple
+from typing import Any, List, Optional, Tuple
 
 from flask import Blueprint, request, send_file
 
 from backend.album.album_service import AlbumService
+from backend.album.album_user_category_service import AlbumUserCategoryService
 from backend.album.face_service import FaceService
 from backend.album.face_people_service import FacePeopleService
 from backend.auth.auth_middleware import admin_required, token_required
@@ -19,7 +20,14 @@ from backend.file_repository.thumbnail.thumbnail_service import ThumbnailService
 from backend.setting.setting_service import settingService
 from backend.model.album_axis_result import AlbumAxisResult
 from backend.model.album_settings_result import AlbumSettingsResult
+from backend.model.album_user_category_result import (
+    AlbumFavoriteResult,
+    AlbumUserCategoryAssignResult,
+    AlbumUserCategoryListResult,
+    AlbumUserCategoryResult,
+)
 from backend.model.db.file_index_db_model import FileIndexDBModel
+from backend.model.db.user_db_model import UserDBModel
 from backend.model.face_index_result import FaceTaskStatusResult
 from backend.model.face_person_result import (
     FaceFileResult,
@@ -48,6 +56,16 @@ def _get_current_user() -> str:
     返回值说明：str - 当前用户名，缺失时返回 Unknown。
     """
     return getattr(request, 'username', 'Unknown')
+
+
+def _get_current_user_id() -> Optional[int]:
+    """
+    用途说明：把当前登录用户名转换为全局用户主键，供收藏等按用户独立的数据使用。
+    入参说明：无
+    返回值说明：Optional[int] - 用户主键；用户不存在或未登录时返回 None。
+    """
+    user: Optional[UserDBModel] = userService.get_user_by_username(_get_current_user())
+    return int(user.id) if user and user.id else None
 
 
 def _apply_repo_id_from_query() -> None:
@@ -93,6 +111,54 @@ def _can_manage_face_people() -> bool:
     ) == DBConstants.UserRepositoryPermission.PERMISSION_ADMIN
 
 
+def _can_manage_album_categories() -> bool:
+    """
+    用途说明：判断当前登录用户是否可新增、重命名或删除相册用户分类。
+    入参说明：无，用户名和仓库 ID 来自当前请求上下文。
+    返回值说明：bool - 系统管理员或仓库管理员返回 True，普通成员返回 False。
+    """
+    username: str = _get_current_user()
+    return userService.is_admin(username) or userService.get_repo_permission(
+        username, get_current_repo_id()
+    ) == DBConstants.UserRepositoryPermission.PERMISSION_ADMIN
+
+
+def _parse_file_types() -> Optional[List[str]]:
+    """
+    用途说明：解析媒体类型多选参数，支持重复参数与逗号分隔格式。
+    入参说明：无（读取 Query 参数 file_types）
+    返回值说明：Optional[List[str]] - None 表示未提供该参数；空列表表示已提供但未勾选任何类型。
+    """
+    raw_values: List[str] = request.args.getlist('file_types')
+    if not raw_values:
+        if 'file_types' not in request.args:
+            return None
+        raw_values = request.args.get('file_types', default='').split(',')
+    items: List[str] = []
+    for raw in raw_values:
+        for item in raw.split(','):
+            value: str = item.strip()
+            if value in AlbumService.MEDIA_TYPES and value not in items:
+                items.append(value)
+    return items
+
+
+def _validate_album_category_name(name: str) -> str:
+    """
+    用途说明：校验去空白后的相册分类名称是否满足必填和长度限制。
+    入参说明：name (str) - 已去空白的分类名称。
+    返回值说明：str - 校验通过返回空字符串，否则返回可直接展示的错误提示。
+    """
+    if not name:
+        return t('album_user_category_name_required')
+    if len(name) > DBConstants.AlbumUserCategory.NAME_MAX_LENGTH:
+        return t(
+            'album_user_category_name_too_long',
+            max_length=DBConstants.AlbumUserCategory.NAME_MAX_LENGTH
+        )
+    return ''
+
+
 @album_bp.route('/list', methods=['GET'])
 @token_required
 def list_album_media() -> Tuple[Any, int]:
@@ -106,7 +172,10 @@ def list_album_media() -> Tuple[Any, int]:
         sort_by (str): 排序字段，默认 album_time（EXIF 优先、文件修改时间兜底，供时间轴分组）。
         order_asc (bool): 是否升序，默认 false。
         search (str): 文件名搜索关键词。
-        file_type (str): 媒体类型筛选，空串为全部，可选 image（仅图片）/ video（仅视频）；非法值按全部处理。
+        file_type (str): 兼容旧接口的媒体类型筛选，空串为全部，可选 image（仅图片）/ video（仅视频）。
+        file_types (str): 媒体类型多选，逗号分隔，例如 image,video；参数缺失时沿用 file_type，空值表示不返回媒体。
+        user_category_id (int): 可选用户分类主键，仅返回归属该分类的媒体。
+        favorite_only (bool): 是否仅返回当前用户已收藏的媒体。
         person_id (int): 可选人物 ID，仅返回该人物的有效照片，多脸照片不重复。
         category (str): 可选照片分类，cat 表示含猫照片，undetected 表示无脸无猫照片，不能与 person_id 同时使用。
     返回值说明：统一 JSON 响应，data 为游标分页结果。
@@ -121,6 +190,12 @@ def list_album_media() -> Tuple[Any, int]:
     file_type: str = request.args.get('file_type', default='').strip()
     if file_type not in ('', FileType.IMAGE.value, FileType.VIDEO.value):
         file_type = ''
+    file_types: Optional[List[str]] = _parse_file_types()
+    raw_user_category_id: Optional[str] = request.args.get('user_category_id')
+    user_category_id: Optional[int] = _parse_positive_int(raw_user_category_id)
+    if raw_user_category_id not in (None, '') and user_category_id is None:
+        return error_response(t('album_user_category_invalid'), 400)
+    favorite_only: bool = request.args.get('favorite_only', default='false').lower() == 'true'
     raw_person_id: Optional[str] = request.args.get('person_id')
     person_id: Optional[int] = _parse_positive_int(raw_person_id)
     if raw_person_id is not None and person_id is None:
@@ -131,7 +206,9 @@ def list_album_media() -> Tuple[Any, int]:
 
     result: CursorPaginationResult = AlbumService.get_album_list(
         limit, sort_by, order_asc, search_query, file_type,
-        last_path, anchor_path, before_path, person_id=person_id, category=category
+        last_path, anchor_path, before_path, person_id=person_id, category=category,
+        file_types=file_types, user_category_id=user_category_id,
+        favorite_only=favorite_only, user_id=_get_current_user_id()
     )
     return success_response(t('album_list_success'), data=asdict(result))
 
@@ -164,7 +241,10 @@ def get_album_axis() -> Tuple[Any, int]:
         sort_by (str): 媒体排序字段，默认 album_time。
         order_asc (bool): 是否升序，默认 false。
         search (str): 文件名搜索关键词。
-        file_type (str): 媒体类型筛选，空串为全部，可选 image/video。
+        file_type (str): 兼容旧接口的媒体类型筛选，空串为全部，可选 image/video。
+        file_types (str): 媒体类型多选，逗号分隔，例如 image,video。
+        user_category_id (int): 可选用户分类主键，仅聚合归属该分类的媒体。
+        favorite_only (bool): 是否仅聚合当前用户已收藏的媒体。
         person_id (int): 可选人物 ID，仅聚合该人物的有效照片。
         category (str): 可选照片分类，cat 表示含猫照片，undetected 表示无脸无猫照片，不能与 person_id 同时使用。
     返回值说明：统一 JSON 响应，data 为 AlbumAxisResult。
@@ -186,6 +266,12 @@ def get_album_axis() -> Tuple[Any, int]:
     file_type: str = request.args.get('file_type', default='').strip()
     if file_type not in ('', FileType.IMAGE.value, FileType.VIDEO.value):
         file_type = ''
+    file_types: Optional[List[str]] = _parse_file_types()
+    raw_user_category_id: Optional[str] = request.args.get('user_category_id')
+    user_category_id: Optional[int] = _parse_positive_int(raw_user_category_id)
+    if raw_user_category_id not in (None, '') and user_category_id is None:
+        return error_response(t('album_user_category_invalid'), 400)
+    favorite_only: bool = request.args.get('favorite_only', default='false').lower() == 'true'
     raw_person_id: Optional[str] = request.args.get('person_id')
     person_id: Optional[int] = _parse_positive_int(raw_person_id)
     if raw_person_id is not None and person_id is None:
@@ -196,9 +282,178 @@ def get_album_axis() -> Tuple[Any, int]:
 
     result: AlbumAxisResult = AlbumService.get_axis(
         level, sort_by, order_asc, search_query, file_type, year, month,
-        person_id=person_id, category=category
+        person_id=person_id, category=category, file_types=file_types,
+        user_category_id=user_category_id, favorite_only=favorite_only,
+        user_id=_get_current_user_id()
     )
     return success_response(t('album_axis_success'), data=asdict(result))
+
+
+@album_bp.route('/user-categories', methods=['GET'])
+@token_required
+def list_album_user_categories() -> Tuple[Any, int]:
+    """
+    用途说明：获取当前仓库的全部用户自定义分类及各分类有效媒体数量，所有登录成员均可读取。
+    入参说明：无，仓库上下文来自请求中间件或 Query 参数 repo_id。
+    返回值说明：统一 JSON 响应，data 为 AlbumUserCategoryListResult。
+    """
+    try:
+        result: AlbumUserCategoryListResult = AlbumUserCategoryService.list_categories()
+    except Exception as e:
+        LogUtils.error(t('album_user_category_list_failed_log', error=str(e)))
+        return error_response(t('album_user_category_list_failed'), 500)
+    return success_response(t('album_user_category_list_success'), data=asdict(result))
+
+
+@album_bp.route('/user-categories', methods=['POST'])
+@token_required
+def create_album_user_category() -> Tuple[Any, int]:
+    """
+    用途说明：新增相册用户分类，仅系统管理员或仓库管理员可操作，名称不区分大小写且不可重复。
+    入参说明（Body）：name (str) - 分类名称，去除首尾空白后 1-30 个字符。
+    返回值说明：统一 JSON 响应，data 为新建的 AlbumUserCategoryResult。
+    """
+    if not _can_manage_album_categories():
+        return error_response(t('album_user_category_forbidden'), 403)
+    payload: dict = request.get_json(silent=True) or {}
+    name: str = AlbumUserCategoryService.normalize_name(payload.get('name', ''))
+    error_message: str = _validate_album_category_name(name)
+    if error_message:
+        return error_response(error_message, 400)
+    if AlbumUserCategoryService.is_name_taken(name):
+        return error_response(t('album_user_category_duplicate', name=name), 409)
+    result: Optional[AlbumUserCategoryResult] = AlbumUserCategoryService.create_category(name)
+    if result is None:
+        return error_response(t('album_user_category_create_failed'), 500)
+    return success_response(t('album_user_category_create_success', name=result.name), data=asdict(result))
+
+
+@album_bp.route('/user-categories/<int:category_id>', methods=['PUT'])
+@token_required
+def rename_album_user_category(category_id: int) -> Tuple[Any, int]:
+    """
+    用途说明：重命名相册用户分类，仅系统管理员或仓库管理员可操作。
+    入参说明（Body）：name (str) - 新分类名称，去除首尾空白后 1-30 个字符。
+    返回值说明：统一 JSON 响应，data 为更新后的 AlbumUserCategoryResult。
+    """
+    if not _can_manage_album_categories():
+        return error_response(t('album_user_category_forbidden'), 403)
+    if AlbumUserCategoryService.get_category(category_id) is None:
+        return error_response(t('album_user_category_not_found'), 404)
+    payload: dict = request.get_json(silent=True) or {}
+    name: str = AlbumUserCategoryService.normalize_name(payload.get('name', ''))
+    error_message: str = _validate_album_category_name(name)
+    if error_message:
+        return error_response(error_message, 400)
+    if AlbumUserCategoryService.is_name_taken(name, exclude_category_id=category_id):
+        return error_response(t('album_user_category_duplicate', name=name), 409)
+    result: Optional[AlbumUserCategoryResult] = AlbumUserCategoryService.rename_category(category_id, name)
+    if result is None:
+        return error_response(t('album_user_category_rename_failed'), 500)
+    return success_response(t('album_user_category_rename_success', name=result.name), data=asdict(result))
+
+
+@album_bp.route('/user-categories/<int:category_id>', methods=['DELETE'])
+@token_required
+def delete_album_user_category(category_id: int) -> Tuple[Any, int]:
+    """
+    用途说明：删除相册用户分类及其媒体归属，仅系统管理员或仓库管理员可操作，不删除媒体文件与收藏。
+    入参说明：category_id (int) - 路径中的分类主键。
+    返回值说明：统一 JSON 响应，data 为 {category_id}。
+    """
+    if not _can_manage_album_categories():
+        return error_response(t('album_user_category_forbidden'), 403)
+    if AlbumUserCategoryService.get_category(category_id) is None:
+        return error_response(t('album_user_category_not_found'), 404)
+    try:
+        deleted: bool = AlbumUserCategoryService.delete_category(category_id)
+    except Exception as e:
+        LogUtils.error(t('album_user_category_delete_failed_log', category_id=category_id, error=str(e)))
+        return error_response(t('album_user_category_delete_failed'), 500)
+    if not deleted:
+        return error_response(t('album_user_category_delete_failed'), 500)
+    return success_response(
+        t('album_user_category_delete_success'),
+        data={'category_id': category_id}
+    )
+
+
+@album_bp.route('/user-category/assign', methods=['POST'])
+@token_required
+def assign_album_user_category() -> Tuple[Any, int]:
+    """
+    用途说明：为单张或多张媒体设置唯一用户分类；category_id 为空表示把媒体移出分类。
+    入参说明（Body）：
+        file_paths (list[str]) - 媒体完整路径列表，至少一项。
+        category_id (int|null) - 目标分类主键；null 或省略表示移出分类。
+    返回值说明：统一 JSON 响应，data 为 AlbumUserCategoryAssignResult。
+    """
+    payload: dict = request.get_json(silent=True) or {}
+    raw_paths: Any = payload.get('file_paths')
+    if not isinstance(raw_paths, list) or not raw_paths:
+        return error_response(t('album_user_category_paths_required'), 400)
+    file_paths: List[str] = [str(path).strip() for path in raw_paths if str(path).strip()]
+    if not file_paths:
+        return error_response(t('album_user_category_paths_required'), 400)
+
+    raw_category_id: Any = payload.get('category_id')
+    category_id: Optional[int] = None
+    if raw_category_id not in (None, ''):
+        try:
+            category_id = int(raw_category_id)
+        except (TypeError, ValueError):
+            return error_response(t('album_user_category_invalid'), 400)
+        if category_id <= 0:
+            return error_response(t('album_user_category_invalid'), 400)
+        if AlbumUserCategoryService.get_category(category_id) is None:
+            return error_response(t('album_user_category_not_found'), 404)
+
+    try:
+        result: AlbumUserCategoryAssignResult = AlbumUserCategoryService.assign_category(file_paths, category_id)
+    except Exception as e:
+        LogUtils.error(t('album_user_category_assign_failed_log', error=str(e)))
+        return error_response(t('album_user_category_assign_failed'), 500)
+    if category_id is None:
+        message: str = t('album_user_category_remove_success', count=result.removed_count)
+    else:
+        message = t('album_user_category_assign_success', name=result.category_name, count=result.updated_count)
+    return success_response(message, data=asdict(result))
+
+
+@album_bp.route('/favorite', methods=['POST'])
+@token_required
+def toggle_album_favorite() -> Tuple[Any, int]:
+    """
+    用途说明：收藏或取消收藏一张图片或视频，收藏状态按当前登录用户独立保存。
+    入参说明（Body）：
+        file_path (str) - 媒体完整路径。
+        favorite (bool) - True 表示收藏，False 表示取消收藏。
+    返回值说明：统一 JSON 响应，data 为 AlbumFavoriteResult。
+    """
+    user_id: Optional[int] = _get_current_user_id()
+    if user_id is None:
+        return error_response(t('album_favorite_user_missing'), 401)
+    payload: dict = request.get_json(silent=True) or {}
+    file_path: str = str(payload.get('file_path', '')).strip()
+    if not file_path:
+        return error_response(t('album_favorite_invalid_media'), 400)
+    favorite_value: Any = payload.get('favorite')
+    if not isinstance(favorite_value, bool):
+        return error_response(t('album_favorite_invalid_state'), 400)
+
+    try:
+        result: Optional[AlbumFavoriteResult] = AlbumUserCategoryService.set_favorite(
+            user_id, file_path, favorite_value
+        )
+    except Exception as e:
+        LogUtils.error(t('album_favorite_toggle_failed_log', error=str(e)))
+        return error_response(t('album_favorite_toggle_failed'), 500)
+    if result is None:
+        return error_response(t('album_favorite_invalid_media'), 404)
+    message: str = t(
+        'album_favorite_added' if result.is_favorite else 'album_favorite_removed'
+    )
+    return success_response(message, data=asdict(result))
 
 
 @album_bp.route('/people', methods=['GET'])

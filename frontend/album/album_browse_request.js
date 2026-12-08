@@ -58,7 +58,9 @@ const AlbumBrowseRequest = {
     /**
      * 用途说明：按媒体路径游标获取相册列表，支持向下、包含式锚点定位与向上反向取数。
      * 入参说明：
-     *   params (Object) - { last_path, anchor_path, before_path, limit, search, file_type, sort_by, order_asc, person_id, category }，不使用页码参数
+     *   params (Object) - { last_path, anchor_path, before_path, limit, search, file_type, file_types, sort_by, order_asc,
+     *                      person_id, category, user_category_id, favorite_only }，不使用页码参数；
+     *                      file_types 为媒体类型数组，传入空数组表示不返回任何媒体。
      *   onSuccess (Function) - 成功回调，参数为不包含 page 字段的游标分页结果对象。
      *   onError (Function) - 失败回调，参数为错误信息。
      * 返回值说明：无
@@ -74,8 +76,11 @@ const AlbumBrowseRequest = {
             sort_by: params.sort_by || 'album_time',
             order_asc: params.order_asc ? 'true' : 'false'
         });
+        if (Array.isArray(params.file_types)) query.set('file_types', params.file_types.join(','));
         if (params.person_id) query.set('person_id', String(params.person_id));
         if (params.category) query.set('category', String(params.category));
+        if (params.user_category_id) query.set('user_category_id', String(params.user_category_id));
+        if (params.favorite_only) query.set('favorite_only', 'true');
         Request.get(`/api/album/list?${query.toString()}`, {}, false)
             .then(res => {
                 if (res.status === 'success') onSuccess(res.data);
@@ -87,7 +92,8 @@ const AlbumBrowseRequest = {
     /**
      * 用途说明：获取相册年份、月份、日期或首字母轴及每组首条媒体路径。
      * 入参说明：
-     *   params (Object) - { level, year, month, search, file_type, sort_by, order_asc, person_id, category }。
+     *   params (Object) - { level, year, month, search, file_type, file_types, sort_by, order_asc,
+     *                      person_id, category, user_category_id, favorite_only }。
      *   onSuccess (Function) - 成功回调，参数为 { level, items } 轴结果对象。
      *   onError (Function) - 失败回调，参数为错误信息。
      * 返回值说明：无
@@ -102,8 +108,11 @@ const AlbumBrowseRequest = {
             sort_by: params.sort_by || 'album_time',
             order_asc: params.order_asc ? 'true' : 'false'
         });
+        if (Array.isArray(params.file_types)) query.set('file_types', params.file_types.join(','));
         if (params.person_id) query.set('person_id', String(params.person_id));
         if (params.category) query.set('category', String(params.category));
+        if (params.user_category_id) query.set('user_category_id', String(params.user_category_id));
+        if (params.favorite_only) query.set('favorite_only', 'true');
         Request.get(`/api/album/axis?${query.toString()}`, {}, false)
             .then(res => {
                 if (res.status === 'success') onSuccess(res.data);
@@ -236,6 +245,79 @@ const AlbumBrowseRequest = {
      */
     getProgress(onSuccess, onError) {
         Request.get('/api/file_repository/progress', {}, false)
+            .then(res => {
+                if (res.status === 'success') onSuccess(res.data);
+                else onError(res.message);
+            })
+            .catch(err => onError(err.message || I18nManager.t('common.network_error')));
+    },
+
+    /**
+     * 用途说明：获取当前仓库的全部相册用户分类及各分类媒体数量。
+     * 入参说明：
+     *   onSuccess (Function) - 成功回调，参数为 { items: [{id, name, photo_count}] }。
+     *   onError (Function) - 失败回调，参数为错误信息。
+     * 返回值说明：无
+     */
+    listUserCategories(onSuccess, onError) {
+        Request.get('/api/album/user-categories', {}, false)
+            .then(res => {
+                if (res.status === 'success') onSuccess(res.data);
+                else onError(res.message);
+            })
+            .catch(err => onError(err.message || I18nManager.t('common.network_error')));
+    },
+
+    /**
+     * 用途说明：新增相册用户分类，仅系统管理员或仓库管理员可调用。
+     * 入参说明：
+     *   name (string) - 分类名称，去除首尾空白后 1-30 个字符。
+     *   onSuccess (Function) - 成功回调，参数为新建分类 {id, name, photo_count}。
+     *   onError (Function) - 失败回调，参数为错误信息。
+     * 返回值说明：无
+     */
+    createUserCategory(name, onSuccess, onError) {
+        Request.post('/api/album/user-categories', { name: name }, {}, false)
+            .then(res => {
+                if (res.status === 'success') onSuccess(res.data);
+                else onError(res.message);
+            })
+            .catch(err => onError(err.message || I18nManager.t('common.network_error')));
+    },
+
+    /**
+     * 用途说明：为选中的媒体批量设置唯一用户分类，categoryId 为 0 表示移出分类。
+     * 入参说明：
+     *   filePaths (Array<string>) - 媒体完整路径列表。
+     *   categoryId (number) - 目标分类主键，0 表示移出分类。
+     *   onSuccess (Function) - 成功回调，参数为 { category_id, category_name, updated_count, removed_count, updated_paths }。
+     *   onError (Function) - 失败回调，参数为错误信息。
+     * 返回值说明：无
+     */
+    assignUserCategory(filePaths, categoryId, onSuccess, onError) {
+        const payload = {
+            file_paths: filePaths,
+            category_id: categoryId > 0 ? categoryId : null
+        };
+        Request.post('/api/album/user-category/assign', payload, {}, false)
+            .then(res => {
+                if (res.status === 'success') onSuccess(res.data);
+                else onError(res.message);
+            })
+            .catch(err => onError(err.message || I18nManager.t('common.network_error')));
+    },
+
+    /**
+     * 用途说明：收藏或取消收藏当前用户的一张图片或视频。
+     * 入参说明：
+     *   filePath (string) - 媒体完整路径。
+     *   favorite (boolean) - true 表示收藏，false 表示取消收藏。
+     *   onSuccess (Function) - 成功回调，参数为 { file_path, is_favorite }。
+     *   onError (Function) - 失败回调，参数为错误信息。
+     * 返回值说明：无
+     */
+    toggleFavorite(filePath, favorite, onSuccess, onError) {
+        Request.post('/api/album/favorite', { file_path: filePath, favorite: favorite }, {}, false)
             .then(res => {
                 if (res.status === 'success') onSuccess(res.data);
                 else onError(res.message);

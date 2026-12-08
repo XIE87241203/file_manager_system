@@ -836,6 +836,8 @@ a.file-link:visited {
 .icon-organize { -webkit-mask-image: var(--icon-organize); mask-image: var(--icon-organize); }
 .icon-records { -webkit-mask-image: var(--icon-records); mask-image: var(--icon-records); }
 .icon-tools { -webkit-mask-image: var(--icon-tools); mask-image: var(--icon-tools); }
+.icon-heart { -webkit-mask-image: var(--icon-heart); mask-image: var(--icon-heart); }
+.icon-heart-filled { -webkit-mask-image: var(--icon-heart-filled); mask-image: var(--icon-heart-filled); }
 .icon-tune { -webkit-mask-image: var(--icon-tune); mask-image: var(--icon-tune); }
 .icon-folder-open { -webkit-mask-image: var(--icon-folder-open); mask-image: var(--icon-folder-open); }
 .icon-duplicate { -webkit-mask-image: var(--icon-duplicate); mask-image: var(--icon-duplicate); }

@@ -43,6 +43,13 @@ const State = {
         canManage: false,
         busy: false,
         lastStatus: null
+    },
+    // 相册用户分类管理：仅系统管理员或仓库管理员可增删改
+    categoryManage: {
+        items: [],
+        loading: false,
+        busy: false,
+        canManage: false
     }
 };
 
@@ -180,6 +187,43 @@ const API = {
      */
     clearFaceRecognitionData(onSuccess, onError) {
         AlbumSettingRequest.clearFaceRecognitionData(onSuccess, onError);
+    },
+
+    /**
+     * 用途说明：获取当前仓库的全部相册用户分类及分类媒体数量。
+     * 入参说明：onSuccess (Function) - 成功回调，参数为 {items}；onError (Function) - 失败回调。
+     * 返回值说明：无
+     */
+    listUserCategories(onSuccess, onError) {
+        AlbumSettingRequest.listUserCategories(onSuccess, onError);
+    },
+
+    /**
+     * 用途说明：新增相册用户分类。
+     * 入参说明：name (string) - 分类名称；onSuccess (Function) - 成功回调；onError (Function) - 失败回调。
+     * 返回值说明：无
+     */
+    createUserCategory(name, onSuccess, onError) {
+        AlbumSettingRequest.createUserCategory(name, onSuccess, onError);
+    },
+
+    /**
+     * 用途说明：重命名相册用户分类。
+     * 入参说明：categoryId (number) - 分类主键；name (string) - 新名称；
+     *           onSuccess (Function) - 成功回调；onError (Function) - 失败回调。
+     * 返回值说明：无
+     */
+    renameUserCategory(categoryId, name, onSuccess, onError) {
+        AlbumSettingRequest.renameUserCategory(categoryId, name, onSuccess, onError);
+    },
+
+    /**
+     * 用途说明：删除相册用户分类及其媒体归属，不删除媒体文件与收藏。
+     * 入参说明：categoryId (number) - 分类主键；onSuccess (Function) - 成功回调；onError (Function) - 失败回调。
+     * 返回值说明：无
+     */
+    deleteUserCategory(categoryId, onSuccess, onError) {
+        AlbumSettingRequest.deleteUserCategory(categoryId, onSuccess, onError);
     }
 };
 
@@ -225,12 +269,18 @@ const UIController = {
             faceStartBtn: document.getElementById('btn-face-start'),
             facePauseBtn: document.getElementById('btn-face-pause'),
             faceStopBtn: document.getElementById('btn-face-stop'),
-            faceClearBtn: document.getElementById('btn-face-clear')
+            faceClearBtn: document.getElementById('btn-face-clear'),
+            categoryCard: document.getElementById('album-category-card'),
+            categoryNameInput: document.getElementById('album-category-admin-name'),
+            categoryAddBtn: document.getElementById('album-category-admin-add'),
+            categoryList: document.getElementById('album-category-admin-list'),
+            categoryEmpty: document.getElementById('album-category-admin-empty')
         };
         this.renderThumbnailSizeOptions();
         document.addEventListener('appearance:languagechange', () => {
             this.renderThumbnailUsage();
             this.renderThumbnailActionButtons();
+            this.renderCategoryList();
         });
     },
 
@@ -446,6 +496,85 @@ const UIController = {
     },
 
     /**
+     * 用途说明：按分类管理权限显示或隐藏分类管理卡片，并同步新增控件可用状态。
+     * 入参说明：canManage (boolean) - 当前用户是否可管理分类（系统管理员或仓库管理员）。
+     * 返回值说明：无
+     */
+    applyCategoryPermission(canManage) {
+        State.categoryManage.canManage = canManage;
+        if (this.elements.categoryCard) {
+            this.elements.categoryCard.classList.toggle('hidden', !canManage);
+        }
+        this.renderCategoryList();
+    },
+
+    /**
+     * 用途说明：设置分类管理请求的忙碌状态，防止重复提交。
+     * 入参说明：busy (boolean) - 是否正在提交。
+     * 返回值说明：无
+     */
+    setCategoryBusy(busy) {
+        State.categoryManage.busy = busy;
+        this.renderCategoryList();
+    },
+
+    /**
+     * 用途说明：渲染分类列表，分类名称后附带当前媒体数量（如“家人(78)”）、空状态与新增控件可用状态。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    renderCategoryList() {
+        const list = this.elements.categoryList;
+        if (!list) return;
+        const { items, loading, busy, canManage } = State.categoryManage;
+        const fragment = document.createDocumentFragment();
+        items.forEach(category => {
+            const row = document.createElement('div');
+            row.className = 'album-category-admin-row';
+
+            const info = document.createElement('div');
+            info.className = 'album-category-admin-info';
+            const name = document.createElement('span');
+            name.className = 'album-category-admin-name';
+            // 数量直接拼在分类名后，避免名称与数量被布局拆开
+            name.textContent = `${category.name}(${Number(category.photo_count) || 0})`;
+            info.appendChild(name);
+            row.appendChild(info);
+
+            const actions = document.createElement('div');
+            actions.className = 'album-category-admin-actions';
+            const renameBtn = document.createElement('button');
+            renameBtn.type = 'button';
+            renameBtn.className = 'btn-secondary-large';
+            renameBtn.textContent = I18nManager.t('album.category_rename');
+            renameBtn.disabled = !canManage || loading || busy;
+            renameBtn.onclick = () => App.renameCategory(category);
+            actions.appendChild(renameBtn);
+
+            const deleteBtn = document.createElement('button');
+            deleteBtn.type = 'button';
+            deleteBtn.className = 'btn-danger-large';
+            deleteBtn.textContent = I18nManager.t('album.category_delete');
+            deleteBtn.disabled = !canManage || loading || busy;
+            deleteBtn.onclick = () => App.confirmDeleteCategory(category);
+            actions.appendChild(deleteBtn);
+            row.appendChild(actions);
+
+            fragment.appendChild(row);
+        });
+        list.replaceChildren(fragment);
+        if (this.elements.categoryEmpty) {
+            this.elements.categoryEmpty.classList.toggle('hidden', loading || items.length > 0);
+        }
+        if (this.elements.categoryNameInput) {
+            this.elements.categoryNameInput.disabled = !canManage || loading || busy;
+        }
+        if (this.elements.categoryAddBtn) {
+            this.elements.categoryAddBtn.disabled = !canManage || loading || busy;
+        }
+    },
+
+    /**
      * 用途说明：渲染人脸任务状态、剩余数量、已保存人脸数量和按钮可用状态。
      * 入参说明：data (Object) - 后端 FaceTaskStatusResult。
      * 返回值说明：无
@@ -548,6 +677,17 @@ const App = {
         }
         if (UIController.elements.faceClearBtn) {
             UIController.elements.faceClearBtn.onclick = () => this.confirmClearFaceData();
+        }
+        if (UIController.elements.categoryAddBtn) {
+            UIController.elements.categoryAddBtn.onclick = () => this.createCategory();
+        }
+        if (UIController.elements.categoryNameInput) {
+            UIController.elements.categoryNameInput.onkeydown = (event) => {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    this.createCategory();
+                }
+            };
         }
     },
 
@@ -729,11 +869,123 @@ const App = {
             const canManageThumbnails = data.is_admin === true || data.repo_permission === 'admin';
             UIController.applyThumbnailPermission(canManageThumbnails);
             UIController.applyFacePermission(data.is_admin === true);
+            UIController.applyCategoryPermission(canManageThumbnails);
+            if (State.categoryManage.canManage) this.loadCategories();
             if (State.faceRecognition.canManage) this.refreshFaceStatus();
         }, (msg) => {
             UIController.applyThumbnailPermission(false);
             UIController.applyFacePermission(false);
+            UIController.applyCategoryPermission(false);
             Toast.show(msg || I18nManager.t('common.error'));
+        });
+    },
+
+    /**
+     * 用途说明：加载当前仓库的相册用户分类并刷新分类管理列表。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    loadCategories() {
+        if (!State.categoryManage.canManage) return;
+        State.categoryManage.loading = true;
+        UIController.renderCategoryList();
+        API.listUserCategories((data) => {
+            State.categoryManage.loading = false;
+            State.categoryManage.items = (data && data.items) || [];
+            UIController.renderCategoryList();
+        }, (msg) => {
+            State.categoryManage.loading = false;
+            UIController.renderCategoryList();
+            Toast.show(msg || I18nManager.t('album.category_load_failed'));
+        });
+    },
+
+    /**
+     * 用途说明：校验并新增分类，成功后清空输入框并刷新分类列表。
+     * 入参说明：无
+     * 返回值说明：无
+     */
+    createCategory() {
+        if (!State.categoryManage.canManage || State.categoryManage.loading || State.categoryManage.busy) return;
+        const input = UIController.elements.categoryNameInput;
+        const name = input ? input.value.trim() : '';
+        if (!name) {
+            Toast.show(I18nManager.t('album.category_name_required'));
+            return;
+        }
+        if (name.length > 30) {
+            Toast.show(I18nManager.t('album.category_name_too_long'));
+            return;
+        }
+        UIController.setCategoryBusy(true);
+        API.createUserCategory(name, () => {
+            if (input) input.value = '';
+            UIController.setCategoryBusy(false);
+            Toast.show(I18nManager.t('album.category_create_success', { name: name }));
+            this.loadCategories();
+        }, (msg) => {
+            UIController.setCategoryBusy(false);
+            Toast.show(msg || I18nManager.t('album.category_create_failed'));
+        });
+    },
+
+    /**
+     * 用途说明：弹窗输入新名称并重命名分类，名称未变化时直接忽略。
+     * 入参说明：category (Object) - 分类项 {id, name, photo_count}。
+     * 返回值说明：无
+     */
+    renameCategory(category) {
+        if (!State.categoryManage.canManage || State.categoryManage.busy || !category) return;
+        UIComponents.showInputModal({
+            title: I18nManager.t('album.category_rename_title', { name: category.name }),
+            placeholder: I18nManager.t('album.category_name_placeholder'),
+            initialValue: category.name,
+            onConfirm: (value) => {
+                const name = (value || '').trim();
+                if (!name) {
+                    Toast.show(I18nManager.t('album.category_name_required'));
+                    return;
+                }
+                if (name.length > 30) {
+                    Toast.show(I18nManager.t('album.category_name_too_long'));
+                    return;
+                }
+                if (name === category.name) return;
+                UIController.setCategoryBusy(true);
+                API.renameUserCategory(Number(category.id), name, () => {
+                    UIController.setCategoryBusy(false);
+                    Toast.show(I18nManager.t('album.category_rename_success', { name: name }));
+                    this.loadCategories();
+                }, (msg) => {
+                    UIController.setCategoryBusy(false);
+                    Toast.show(msg || I18nManager.t('album.category_rename_failed'));
+                });
+            }
+        });
+    },
+
+    /**
+     * 用途说明：删除分类前二次确认，明确提示分类下的媒体不会被删除。
+     * 入参说明：category (Object) - 分类项 {id, name, photo_count}。
+     * 返回值说明：无
+     */
+    confirmDeleteCategory(category) {
+        if (!State.categoryManage.canManage || State.categoryManage.busy || !category) return;
+        UIComponents.showConfirmModal({
+            title: I18nManager.t('album.category_delete_confirm_title'),
+            message: I18nManager.t('album.category_delete_confirm_msg', { name: category.name }),
+            confirmText: I18nManager.t('album.category_delete'),
+            onConfirm: () => {
+                UIController.setCategoryBusy(true);
+                API.deleteUserCategory(Number(category.id), () => {
+                    UIController.setCategoryBusy(false);
+                    Toast.show(I18nManager.t('album.category_delete_success'));
+                    this.loadCategories();
+                }, (msg) => {
+                    UIController.setCategoryBusy(false);
+                    Toast.show(msg || I18nManager.t('album.category_delete_failed'));
+                });
+            }
         });
     },
 

@@ -283,6 +283,7 @@ class DBManager:
             # 兼容历史上版本号已更新但结构未完整的数据库；只补结构，不扫描文件。
             self._ensure_file_index_album_columns(cursor)
             DBManager._create_face_tables(cursor)
+            DBManager._create_album_user_tables(cursor)
             conn.commit()
             if current_db_version == 0:
                 LogUtils.info(t('db_init_success', version=target_version))
@@ -521,6 +522,8 @@ class DBManager:
 
         # 12. 创建图片多人脸索引表（新库直接具备当前结构）
         DBManager._create_face_tables(cursor)
+        # 13. 创建相册用户分类与用户收藏表（新库直接具备当前结构）
+        DBManager._create_album_user_tables(cursor)
 
     @staticmethod
     def _create_face_tables(cursor: sqlite3.Cursor) -> None:
@@ -645,6 +648,52 @@ class DBManager:
                 {override.COL_UPDATED_AT} DATETIME DEFAULT CURRENT_TIMESTAMP
             )
         ''')
+
+    @staticmethod
+    def _create_album_user_tables(cursor: sqlite3.Cursor) -> None:
+        """
+        用途说明：创建相册用户分类、媒体分类归属与用户收藏表，仅保存结构，不扫描或修改现有媒体。
+        入参说明：cursor (sqlite3.Cursor) - 数据库游标。
+        返回值说明：无；可重复执行，已有表与索引保持不变。
+        """
+        from backend.db.db_constants import DBConstants
+        category: type = DBConstants.AlbumUserCategory
+        photo_category: type = DBConstants.AlbumUserPhotoCategory
+        favorite: type = DBConstants.AlbumUserFavorite
+
+        cursor.execute(f'''
+            CREATE TABLE IF NOT EXISTS {category.TABLE_NAME} (
+                {category.COL_ID} INTEGER PRIMARY KEY AUTOINCREMENT,
+                {category.COL_NAME} TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                {category.COL_CREATED_AT} DATETIME DEFAULT CURRENT_TIMESTAMP,
+                {category.COL_UPDATED_AT} DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        cursor.execute(f'''
+            CREATE TABLE IF NOT EXISTS {photo_category.TABLE_NAME} (
+                {photo_category.COL_FILE_PATH} TEXT PRIMARY KEY,
+                {photo_category.COL_FILE_MD5} TEXT NOT NULL DEFAULT '',
+                {photo_category.COL_CATEGORY_ID} INTEGER NOT NULL,
+                {photo_category.COL_UPDATED_AT} DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        cursor.execute(
+            f"CREATE INDEX IF NOT EXISTS idx_album_user_photo_categories_category_id "
+            f"ON {photo_category.TABLE_NAME} ({photo_category.COL_CATEGORY_ID})"
+        )
+        cursor.execute(f'''
+            CREATE TABLE IF NOT EXISTS {favorite.TABLE_NAME} (
+                {favorite.COL_USER_ID} INTEGER NOT NULL,
+                {favorite.COL_FILE_PATH} TEXT NOT NULL,
+                {favorite.COL_FILE_MD5} TEXT NOT NULL DEFAULT '',
+                {favorite.COL_CREATED_AT} DATETIME DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY ({favorite.COL_USER_ID}, {favorite.COL_FILE_PATH})
+            )
+        ''')
+        cursor.execute(
+            f"CREATE INDEX IF NOT EXISTS idx_album_user_favorites_file_path "
+            f"ON {favorite.TABLE_NAME} ({favorite.COL_FILE_PATH})"
+        )
 
     @staticmethod
     def _backfill_file_names(cursor: sqlite3.Cursor, table_name: str) -> None:
@@ -1086,6 +1135,15 @@ class DBManager:
                 LogUtils.info(t('db_migrate_v30_success'))
             except Exception as e:
                 LogUtils.error(t('db_migrate_v30_failed', error=str(e)))
+                raise e
+
+        if old_version < 31:
+            # 升级到版本 31：仅创建相册用户分类与用户收藏表，不扫描媒体或补写历史数据。
+            try:
+                DBManager._create_album_user_tables(cursor)
+                LogUtils.info(t('db_migrate_v31_success'))
+            except Exception as e:
+                LogUtils.error(t('db_migrate_v31_failed', error=str(e)))
                 raise e
 
     @staticmethod

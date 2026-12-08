@@ -68,6 +68,21 @@
                 </div>
             </div>
 
+            <!-- 分类管理：系统管理员或仓库管理员可新增、重命名与删除相册用户分类 -->
+            <div id="album-category-card" class="album-setting-card album-sync-card hidden">
+                <h3 class="album-sync-title" data-i18n="album.category_manage_title"></h3>
+                <p class="album-sync-hint" data-i18n="album.category_manage_hint"></p>
+                <div class="album-category-admin-create">
+                    <input type="text" id="album-category-admin-name" class="input-field album-category-admin-input"
+                           maxlength="30" data-i18n-placeholder="album.category_name_placeholder" placeholder="">
+                    <button id="album-category-admin-add" type="button" class="btn-primary album-category-admin-add"
+                            data-i18n="album.category_add_button"></button>
+                </div>
+                <div id="album-category-admin-list" class="album-category-admin-list"></div>
+                <div id="album-category-admin-empty" class="album-category-admin-empty hidden"
+                     data-i18n="album.category_manage_empty"></div>
+            </div>
+
             <!-- 人脸识别：持久化去重队列，支持自动入队、开始、暂停、停止与清除 -->
             <div id="face-recognition-card" class="album-setting-card album-sync-card album-face-card hidden">
                 <h3 class="album-sync-title" data-i18n="album.face_title"></h3>
@@ -131,6 +146,6 @@
 
     <!-- 页面逻辑 -->
     <script src="album_setting_request.js"></script>
-    <script src="album_setting.js"></script>
+    <script src="album_setting.js?v=20261208-3"></script>
 </body>
 </html>

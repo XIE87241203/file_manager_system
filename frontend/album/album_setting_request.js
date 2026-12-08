@@ -232,5 +232,76 @@ const AlbumSettingRequest = {
                 else onError(res.message);
             })
             .catch(err => onError(err.message || I18nManager.t('common.network_error')));
+    },
+
+    /**
+     * 用途说明：获取当前仓库的相册用户分类列表及媒体数量。
+     * 入参说明：
+     *   onSuccess (Function) - 成功回调，参数为 { items: [{id, name, photo_count}] }。
+     *   onError (Function) - 失败回调，参数为错误信息。
+     * 返回值说明：无
+     */
+    listUserCategories(onSuccess, onError) {
+        Request.get('/api/album/user-categories', {}, false)
+            .then(res => {
+                if (res.status === 'success') onSuccess(res.data);
+                else onError(res.message);
+            })
+            .catch(err => onError(err.message || I18nManager.t('common.network_error')));
+    },
+
+    /**
+     * 用途说明：新增一个相册用户分类，仅系统管理员或仓库管理员可调用。
+     * 入参说明：
+     *   name (string) - 分类名称，1～30 个字符，不区分大小写且不可重复。
+     *   onSuccess (Function) - 成功回调，参数为 { id, name, photo_count }。
+     *   onError (Function) - 失败回调，参数为错误信息。
+     * 返回值说明：无
+     */
+    createUserCategory(name, onSuccess, onError) {
+        Request.post('/api/album/user-categories', { name: name }, {}, false)
+            .then(res => {
+                if (res.status === 'success') onSuccess(res.data);
+                else onError(res.message);
+            })
+            .catch(err => onError(err.message || I18nManager.t('common.network_error')));
+    },
+
+    /**
+     * 用途说明：重命名一个相册用户分类，仅系统管理员或仓库管理员可调用。
+     * 入参说明：
+     *   categoryId (number) - 分类主键。
+     *   name (string) - 新分类名称，1～30 个字符，不区分大小写且不可重复。
+     *   onSuccess (Function) - 成功回调，参数为 { id, name, photo_count }。
+     *   onError (Function) - 失败回调，参数为错误信息。
+     * 返回值说明：无
+     */
+    renameUserCategory(categoryId, name, onSuccess, onError) {
+        Request.fetch(`/api/album/user-categories/${encodeURIComponent(categoryId)}`, {
+            method: 'PUT',
+            body: JSON.stringify({ name: name })
+        }, false)
+            .then(res => {
+                if (res.status === 'success') onSuccess(res.data);
+                else onError(res.message);
+            })
+            .catch(err => onError(err.message || I18nManager.t('common.network_error')));
+    },
+
+    /**
+     * 用途说明：删除一个相册用户分类及其媒体归属，仅系统管理员或仓库管理员可调用。
+     * 入参说明：
+     *   categoryId (number) - 分类主键。
+     *   onSuccess (Function) - 成功回调，参数为 { category_id }。
+     *   onError (Function) - 失败回调，参数为错误信息。
+     * 返回值说明：无
+     */
+    deleteUserCategory(categoryId, onSuccess, onError) {
+        Request.fetch(`/api/album/user-categories/${encodeURIComponent(categoryId)}`, { method: 'DELETE' }, false)
+            .then(res => {
+                if (res.status === 'success') onSuccess(res.data);
+                else onError(res.message);
+            })
+            .catch(err => onError(err.message || I18nManager.t('common.network_error')));
     }
 };

@@ -78,6 +78,39 @@ body.media-preview-open {
     white-space: nowrap;
 }
 
+/* 收藏按钮：右上角圆角矩形胶囊，已收藏时使用红色实心爱心 */
+.media-preview-favorite {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 38px;
+    padding: 0 14px;
+    border: none;
+    border-radius: 19px;
+    background: var(--alpha-white-16);
+    color: var(--color-white);
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.media-preview-favorite:hover {
+    background: var(--alpha-white-30);
+}
+
+.media-preview-favorite .theme-icon {
+    font-size: 16px;
+}
+
+.media-preview-favorite.is-favorite {
+    color: #ff5a6e;
+}
+
+.media-preview-favorite-label {
+    white-space: nowrap;
+}
+
 .media-preview-body {
     display: flex;
     align-items: center;

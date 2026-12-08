@@ -352,6 +352,68 @@ body.album-sidebar-resizing {
     min-width: 112px;
 }
 
+/* 媒体类型多选：复选框与文字组合，与下拉框同高 */
+.album-filter-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 32px;
+    padding: 4px 10px;
+    box-sizing: border-box;
+    border: 1px solid var(--palette-d0d7de);
+    border-radius: 6px;
+    background: var(--color-surface);
+    color: var(--color-text-secondary);
+    font-size: 13px;
+}
+
+/* 单个复选框项：可点击整行文字切换 */
+.album-filter-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 32px;
+    padding: 4px 10px;
+    box-sizing: border-box;
+    border: 1px solid var(--palette-d0d7de);
+    border-radius: 6px;
+    background: var(--color-surface);
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.album-filter-group .album-filter-check {
+    min-height: 24px;
+    padding: 0;
+    border: none;
+    background: transparent;
+}
+
+.album-filter-check:hover {
+    border-color: var(--color-primary);
+}
+
+.album-filter-group .album-filter-check:hover {
+    border-color: transparent;
+    color: var(--color-primary);
+}
+
+.album-filter-check input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    cursor: pointer;
+    accent-color: var(--color-primary);
+}
+
+/* 分类筛选下拉框：为分类名称预留宽度 */
+.album-category-select {
+    min-width: 140px;
+    max-width: 220px;
+}
+
 /* 每页数量菜单：为“500 条”等文案预留宽度 */
 .album-page-size-select {
     min-width: 120px;
@@ -911,11 +973,41 @@ body.album-sidebar-resizing {
     text-align: center;
 }
 
-/* 视频角标：左上角 */
-.album-type-badge {
+/* 收藏按钮：左上角，红色实心表示已收藏，空心表示未收藏 */
+.album-card-favorite {
     position: absolute;
     top: 8px;
     left: 8px;
+    z-index: 3;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: var(--alpha-black-35);
+    color: var(--color-white);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s, transform 0.2s;
+}
+
+.album-card-favorite:hover {
+    background: var(--alpha-black-55);
+    transform: scale(1.06);
+}
+
+.album-card-favorite.is-favorite {
+    color: #ff5a6e;
+}
+
+/* 视频角标：左上角，与收藏按钮并排 */
+.album-type-badge {
+    position: absolute;
+    top: 10px;
+    left: 44px;
     z-index: 2;
     padding: 2px 8px;
     border-radius: 10px;
@@ -1405,4 +1497,96 @@ body.album-sidebar-resizing {
     .album-correction-select {
         grid-column: 1 / -1;
     }
+}
+/* 相册分类弹窗：单选分类列表，取消勾选表示移出分类 */
+.album-category-mask {
+    z-index: 2050;
+}
+
+.album-category-dialog {
+    width: min(480px, 92vw);
+    max-width: 480px;
+}
+
+.album-category-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    max-height: 42vh;
+    overflow-y: auto;
+    padding: 2px;
+}
+
+/* 分类选项：整行可点击，选中态使用主色描边与浅色背景 */
+.album-category-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border-muted);
+    border-radius: 9px;
+    background: var(--color-surface-subtle);
+    color: var(--color-text-primary);
+    font-size: 14px;
+    cursor: pointer;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+.album-category-option:hover {
+    border-color: var(--color-primary);
+}
+
+.album-category-option.is-selected {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+}
+
+.album-category-option input[type="radio"] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    flex-shrink: 0;
+    accent-color: var(--color-primary);
+    cursor: pointer;
+}
+
+.album-category-option-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.album-category-option-count {
+    flex-shrink: 0;
+    color: var(--color-text-muted);
+    font-size: 12px;
+}
+
+.album-category-empty {
+    padding: 18px 8px;
+    color: var(--color-text-muted);
+    font-size: 13px;
+    text-align: center;
+}
+
+/* 新建分类行：输入框与按钮同排 */
+.album-category-create {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-top: 12px;
+}
+
+.album-category-name-input {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+}
+
+.album-category-create button {
+    flex-shrink: 0;
+    margin: 0;
 }

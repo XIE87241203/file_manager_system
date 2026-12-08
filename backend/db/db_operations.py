@@ -181,7 +181,9 @@ class DBOperations:
                                last_path: str = '', anchor_path: str = '',
                                before_path: str = '',
                                person_id: Optional[int] = None,
-                               category: str = '') -> CursorPaginationResult[FileIndexDBModel]:
+                               category: str = '',
+                               user_category_id: Optional[int] = None,
+                               favorite_user_id: Optional[int] = None) -> CursorPaginationResult[FileIndexDBModel]:
         """
         用途说明：按路径游标或锚点查询相册媒体文件（图片/视频）列表，排除回收站文件。
         入参说明：
@@ -195,11 +197,14 @@ class DBOperations:
             before_path (str): 向上锚点路径，取该媒体之前最近一批数据。
             person_id (Optional[int]): 可选人物 ID，仅返回该人物有效照片。
             category (str): 可选照片分类，支持 cat（含猫照片）和 undetected（无脸无猫照片）。
+            user_category_id (Optional[int]): 可选用户分类主键，仅返回归属该分类的媒体。
+            favorite_user_id (Optional[int]): 可选用户主键，仅返回该用户已收藏的媒体。
         返回值说明：CursorPaginationResult[FileIndexDBModel] - 不包含页码的相册游标分页结果。
         """
         return processor_manager.file_index_processor.get_album_paged_list(
             limit, sort_by, order, search_query, file_types, last_path, anchor_path, before_path,
-            person_id=person_id, category=category
+            person_id=person_id, category=category,
+            user_category_id=user_category_id, favorite_user_id=favorite_user_id
         )
 
     @staticmethod
@@ -207,7 +212,9 @@ class DBOperations:
                        search_query: str, file_types: List[str],
                        year: str = '', month: int = 0,
                        person_id: Optional[int] = None,
-                       category: str = '') -> List[AlbumAxisItemDBModel]:
+                       category: str = '',
+                       user_category_id: Optional[int] = None,
+                       favorite_user_id: Optional[int] = None) -> List[AlbumAxisItemDBModel]:
         """
         用途说明：按年、月、日或文件名首字母聚合相册轴数据。
         入参说明：
@@ -220,11 +227,14 @@ class DBOperations:
             month (int): 日期轴所属月份，范围为 1-12。
             person_id (Optional[int]): 可选人物 ID，仅聚合该人物有效照片。
             category (str): 可选照片分类，支持 cat（含猫照片）和 undetected（无脸无猫照片）。
+            user_category_id (Optional[int]): 可选用户分类主键，仅聚合归属该分类的媒体。
+            favorite_user_id (Optional[int]): 可选用户主键，仅聚合该用户已收藏的媒体。
         返回值说明：List[AlbumAxisItemDBModel] - 各轴分组及首条媒体路径。
         """
         return processor_manager.file_index_processor.get_album_axis(
             level, sort_by, order, search_query, file_types, year, month,
-            person_id=person_id, category=category
+            person_id=person_id, category=category,
+            user_category_id=user_category_id, favorite_user_id=favorite_user_id
         )
 
     @staticmethod
