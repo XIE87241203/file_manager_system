@@ -374,7 +374,8 @@ class FacePeopleProcessor(BaseDBProcessor):
     @staticmethod
     def _active_aggregate_sql(where_sql: str = '') -> str:
         """
-        用途说明：生成只统计路径与 MD5 匹配有效索引的人物聚合 SQL 片段。
+        用途说明：生成只统计路径与 MD5 匹配有效索引的人物聚合 SQL 片段；
+                   先归并人脸归属和人物人工分类再按唯一路径关联文件索引，避免大相册下的全表笛卡尔比较。
         入参说明：where_sql - 附加人物筛选条件，仅由内部固定调用提供。
         返回值说明：str - 包含照片数、有效人脸数和头像人脸 ID 的 SQL。
         """
@@ -382,30 +383,36 @@ class FacePeopleProcessor(BaseDBProcessor):
         assignment: type = DBConstants.FacePersonAssignment
         face: type = DBConstants.FaceEmbedding
         file_index: type = DBConstants.FileIndex
+        override: type = DBConstants.PhotoCategoryOverride
+        # 先把人物与人脸照片、人物人工分类照片合并成关系集合，再按路径和 MD5 关联文件索引。
+        # 原写法在文件索引关联条件里使用 OR + EXISTS，SQLite 只能按文件类型全表扫描，
+        # 人物照片达到数千张时会退化为“人脸数 × 文件数”的笛卡尔比较，导致人物列表请求超时。
         return f"""
             FROM {people.TABLE_NAME} p
-            LEFT JOIN {assignment.TABLE_NAME} a ON a.{assignment.COL_PERSON_ID} = p.{people.COL_ID}
-            LEFT JOIN {face.TABLE_NAME} fe ON fe.{face.COL_ID} = a.{assignment.COL_FACE_ID}
-            LEFT JOIN {file_index.TABLE_NAME} f ON
-              ((f.{file_index.COL_FILE_PATH} = fe.{face.COL_FILE_PATH}
-                AND f.{file_index.COL_FILE_MD5} = fe.{face.COL_FILE_MD5})
-               OR EXISTS (SELECT 1 FROM {DBConstants.PhotoCategoryOverride.TABLE_NAME} o
-                  WHERE o.{DBConstants.PhotoCategoryOverride.COL_FILE_PATH} = f.{file_index.COL_FILE_PATH}
-                    AND o.{DBConstants.PhotoCategoryOverride.COL_FILE_MD5} = f.{file_index.COL_FILE_MD5}
-                    AND o.{DBConstants.PhotoCategoryOverride.COL_CATEGORY} = '{DBConstants.PhotoCategoryOverride.CATEGORY_PERSON}'
-                    AND o.{DBConstants.PhotoCategoryOverride.COL_PERSON_ID} = p.{people.COL_ID}))
+            INNER JOIN (
+                SELECT a.{assignment.COL_PERSON_ID} AS person_id,
+                       fe.{face.COL_FILE_PATH} AS file_path,
+                       fe.{face.COL_FILE_MD5} AS file_md5,
+                       fe.{face.COL_ID} AS face_id
+                FROM {assignment.TABLE_NAME} a
+                INNER JOIN {face.TABLE_NAME} fe
+                    ON fe.{face.COL_ID} = a.{assignment.COL_FACE_ID}
+                UNION ALL
+                SELECT o.{override.COL_PERSON_ID}, o.{override.COL_FILE_PATH},
+                       o.{override.COL_FILE_MD5}, NULL
+                FROM {override.TABLE_NAME} o
+                WHERE o.{override.COL_CATEGORY} = '{override.CATEGORY_PERSON}'
+            ) rel ON rel.person_id = p.{people.COL_ID}
+            INNER JOIN {file_index.TABLE_NAME} f ON
+                f.{file_index.COL_FILE_PATH} = rel.file_path
+                AND f.{file_index.COL_FILE_MD5} = rel.file_md5
+            LEFT JOIN {face.TABLE_NAME} fe ON fe.{face.COL_ID} = rel.face_id
             WHERE f.{file_index.COL_FILE_TYPE} = ? AND {file_index.active_condition('f')} {where_sql}
-              AND (fe.{face.COL_ID} IS NOT NULL OR EXISTS (
-                  SELECT 1 FROM {DBConstants.PhotoCategoryOverride.TABLE_NAME} o2
-                  WHERE o2.{DBConstants.PhotoCategoryOverride.COL_FILE_PATH} = f.{file_index.COL_FILE_PATH}
-                    AND o2.{DBConstants.PhotoCategoryOverride.COL_FILE_MD5} = f.{file_index.COL_FILE_MD5}
-                    AND o2.{DBConstants.PhotoCategoryOverride.COL_CATEGORY} = '{DBConstants.PhotoCategoryOverride.CATEGORY_PERSON}'
-                    AND o2.{DBConstants.PhotoCategoryOverride.COL_PERSON_ID} = p.{people.COL_ID}))
-              AND NOT EXISTS (SELECT 1 FROM {DBConstants.PhotoCategoryOverride.TABLE_NAME} o3
-                  WHERE o3.{DBConstants.PhotoCategoryOverride.COL_FILE_PATH} = f.{file_index.COL_FILE_PATH}
-                    AND o3.{DBConstants.PhotoCategoryOverride.COL_FILE_MD5} = f.{file_index.COL_FILE_MD5}
-                    AND (o3.{DBConstants.PhotoCategoryOverride.COL_CATEGORY} != '{DBConstants.PhotoCategoryOverride.CATEGORY_PERSON}'
-                         OR o3.{DBConstants.PhotoCategoryOverride.COL_PERSON_ID} != p.{people.COL_ID}))
+              AND NOT EXISTS (SELECT 1 FROM {override.TABLE_NAME} o3
+                  WHERE o3.{override.COL_FILE_PATH} = f.{file_index.COL_FILE_PATH}
+                    AND o3.{override.COL_FILE_MD5} = f.{file_index.COL_FILE_MD5}
+                    AND (o3.{override.COL_CATEGORY} != '{override.CATEGORY_PERSON}'
+                         OR o3.{override.COL_PERSON_ID} != p.{people.COL_ID}))
         """
 
     @staticmethod
