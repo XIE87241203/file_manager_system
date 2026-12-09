@@ -267,7 +267,8 @@ def handle_global_exception(e: Exception) -> Tuple[Any, int]:
     返回值说明：Tuple[Any, int] - 统一格式的错误响应和 500 状态码。
     """
     GlobalErrorCapture.capture_request_exception(e)
-    return error_response(t('internal_error', error=str(e)), 500, log=False)
+    # 仅向客户端返回通用文案，异常详情已由统一捕获器写入日志，避免泄露内部路径或 SQL
+    return error_response(t('internal_error_generic'), 500, log=False)
 
 # 注册蓝图
 app.register_blueprint(auth_bp, url_prefix='/api')

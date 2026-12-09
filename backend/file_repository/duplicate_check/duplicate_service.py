@@ -44,7 +44,7 @@ class DuplicateService(BaseAsyncService):
     @classmethod
     def start_duplicate_check_task(cls, mode: str = 'global') -> bool:
         """
-        用途说明：启动异步查重任务。包含初始化检查、按模式清空旧数据及提交线程池逻辑。
+        用途说明：启动异步查重任务。包含初始化检查及提交线程池逻辑；全局模式的旧结果清理由任务内部执行。
         入参说明：mode (str): 查重模式，'global' 全局查重（清空重扫），'incremental' 新增查重（仅扫新文件）。
         返回值说明：bool: 是否成功启动。
         """
@@ -63,11 +63,9 @@ class DuplicateService(BaseAsyncService):
                 # 新增查重：保留旧结果，仅扫描新索引文件
                 return cls._start_task(cls._internal_incremental_check)
 
-            # 全局查重：清空旧的重复数据后全量扫描
-            DBOperations.clear_duplicate_results()
             # --- 初始化逻辑结束 ---
 
-            # 使用基类的私有方法提交任务
+            # 使用基类的私有方法提交任务；旧结果在任务真正启动后清理，避免提交失败导致数据丢失
             return cls._start_task(cls._internal_check)
         except Exception as e:
             LogUtils.error(t('dup_start_failed', error=str(e)))
@@ -97,6 +95,9 @@ class DuplicateService(BaseAsyncService):
         """
         try:
             LogUtils.info(t('dup_internal_check_start'))
+
+            # 全局查重：任务已成功启动，此时才清空旧结果，防止提交失败时丢失历史数据
+            DBOperations.clear_duplicate_results()
 
             total_files: int = DBOperations.get_file_index_count()
             if total_files == 0:

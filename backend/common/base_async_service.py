@@ -132,7 +132,7 @@ class BaseAsyncService(ABC):
             task_callable (Callable[..., Any]): 后台执行的方法。
             *args (Any): 传递给目标方法的位置参数。
             **kwargs (Any): 传递给目标方法的关键字参数。
-        返回值说明：bool - 是否成功提交到线程池。
+        返回值说明：bool - 是否成功提交到线程池；失败时回滚为 ERROR 状态并清除停止标志。
         """
         try:
             cls._active_repo_id = get_current_repo_id()
@@ -142,6 +142,12 @@ class BaseAsyncService(ABC):
             LogUtils.info(t('async_task_submitted', name=cls.__name__))
             return True
         except Exception as e:
+            # 提交失败时回滚任务状态，避免进度停留在 PROCESSING 导致后续任务永久无法启动
             cls._active_repo_id = None
+            cls._progress_manager.set_stop_flag(False)
+            cls._progress_manager.set_status(ProgressStatus.ERROR)
+            cls._progress_manager.update_progress(
+                message=t('async_task_submit_status', name=cls.__name__)
+            )
             LogUtils.error(t('async_task_submit_failed', name=cls.__name__, error=str(e)))
             return False

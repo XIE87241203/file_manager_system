@@ -1,4 +1,5 @@
 import os
+import sqlite3
 from concurrent.futures import as_completed, Future
 from datetime import datetime
 from enum import Enum
@@ -11,6 +12,7 @@ from backend.common.log_utils import LogUtils
 from backend.common.progress_manager import ProgressStatus
 from backend.common.thread_pool import ThreadPoolManager
 from backend.common.utils import Utils
+from backend.db.db_manager import db_manager
 from backend.db.db_operations import DBOperations
 from backend.file_repository.file_info_service import FileInfoService
 from backend.file_repository.file_service import FileService
@@ -224,6 +226,7 @@ class ScanService(BaseAsyncService):
         """
         用途说明：在一次目录遍历中完成文件发现、存在校验与新增文件特征提取；全量索引重建全部记录，增量索引只处理新增文件。
             每批文件信息成功写入索引后，按配置加入人脸或缩略图队列，不补处理已有文件。
+            本方法负责创建并在结束时关闭复用的数据库连接，避免逐文件建连。
         入参说明：
             scan_mode (ScanMode): 全量或增量索引模式。
             current_scan_time (str): 本次扫描的统一时间戳。
@@ -233,6 +236,25 @@ class ScanService(BaseAsyncService):
         LogUtils.info(t('repo_scan_phase_combined'))
         cls._progress_manager.update_progress(message=t('repo_scan_traversing'))
 
+        # 整个扫描过程复用一个连接做路径存在性检查，避免逐文件建连及重复设置 WAL
+        conn: sqlite3.Connection = db_manager.get_connection()
+        try:
+            return cls._scan_with_connection(scan_mode, current_scan_time, repo_config, conn)
+        finally:
+            conn.close()
+
+    @classmethod
+    def _scan_with_connection(cls, scan_mode: ScanMode, current_scan_time: str,
+                              repo_config: FileRepositorySettings, conn: sqlite3.Connection) -> Tuple[int, int]:
+        """
+        用途说明：在外部传入的复用连接上执行目录遍历与索引写入。
+        入参说明：
+            scan_mode (ScanMode): 全量或增量索引模式。
+            current_scan_time (str): 本次扫描的统一时间戳。
+            repo_config (FileRepositorySettings): 本次扫描的仓库配置快照。
+            conn (sqlite3.Connection): 由调用方创建并负责关闭的复用连接。
+        返回值说明：Tuple[int, int] - (新增文件数, 已有文件数)。
+        """
         directories: List[str] = repo_config.directories
         suffixes: List[str] = [s.replace('.', '').lower() for s in repo_config.scan_suffixes]
         scan_all: bool = "*" in suffixes
@@ -271,7 +293,7 @@ class ScanService(BaseAsyncService):
                     if scan_all or file_ext in suffixes:
                         is_existing: bool = False
                         if scan_mode == ScanMode.INDEX_SCAN:
-                            is_existing = DBOperations.check_file_path_exists(full_path)
+                            is_existing = DBOperations.check_file_path_exists(full_path, conn=conn)
 
                         if is_existing:
                             paths_to_update_time.append(full_path)

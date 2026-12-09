@@ -1,3 +1,4 @@
+import sqlite3
 from datetime import datetime
 from typing import List, Optional, Tuple, Set
 
@@ -302,11 +303,15 @@ class DBOperations:
         return processor_manager.file_index_processor.check_md5_exists(file_md5)
 
     @staticmethod
-    def check_file_path_exists(file_path: str) -> bool:
+    def check_file_path_exists(file_path: str, conn: Optional[sqlite3.Connection] = None) -> bool:
         """
         用途说明：检查文件路径是否已存在。
+        入参说明：
+            file_path (str): 待检查的文件路径。
+            conn (Optional[sqlite3.Connection]): 可选外部连接；批量扫描时复用同一连接避免反复建连。
+        返回值说明：bool - 存在返回 True，否则返回 False。
         """
-        return processor_manager.file_index_processor.check_path_exists(file_path)
+        return processor_manager.file_index_processor.check_path_exists(file_path, conn=conn)
 
     @staticmethod
     def batch_move_to_recycle_bin(file_paths: List[str]) -> bool:
