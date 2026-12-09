@@ -382,6 +382,15 @@ class DBManager:
             ON {DBConstants.FileIndex.TABLE_NAME} ({DBConstants.FileIndex.ALBUM_TIME_EXPRESSION})
         ''')
 
+        # 相册列表排序覆盖索引：表达式与 ORDER BY 完全一致，人物筛选可分页时提前终止扫描
+        cursor.execute(f'''
+            CREATE INDEX IF NOT EXISTS idx_file_index_album_sort
+            ON {DBConstants.FileIndex.TABLE_NAME} (
+                COALESCE({DBConstants.FileIndex.ALBUM_TIME_EXPRESSION}, ''),
+                {DBConstants.FileIndex.COL_FILE_NAME}
+            )
+        ''')
+
         # 2. 创建 history_file_index 表
         cursor.execute(f'''
             CREATE TABLE IF NOT EXISTS {DBConstants.HistoryFileIndex.TABLE_NAME} (
@@ -584,6 +593,11 @@ class DBManager:
         cursor.execute(f'''
             CREATE INDEX IF NOT EXISTS idx_face_embeddings_file_path
             ON {face.TABLE_NAME} ({face.COL_FILE_PATH})
+        ''')
+        # 相册人物筛选按 (file_path, file_md5) 匹配人脸，复合索引可避免回表
+        cursor.execute(f'''
+            CREATE INDEX IF NOT EXISTS idx_face_embeddings_path_md5
+            ON {face.TABLE_NAME} ({face.COL_FILE_PATH}, {face.COL_FILE_MD5})
         ''')
         cursor.execute(f'''
             CREATE INDEX IF NOT EXISTS idx_file_index_face_pending
@@ -1146,6 +1160,16 @@ class DBManager:
                 LogUtils.error(t('db_migrate_v31_failed', error=str(e)))
                 raise e
 
+        if old_version < 32:
+            # 升级到版本 32：仅补充相册排序覆盖索引与人脸文件复合索引，不扫描文件或重算识别结果。
+            try:
+                DBManager._ensure_file_index_album_columns(cursor)
+                DBManager._create_face_tables(cursor)
+                LogUtils.info(t('db_migrate_v32_success'))
+            except Exception as e:
+                LogUtils.error(t('db_migrate_v32_failed', error=str(e)))
+                raise e
+
     @staticmethod
     def _add_column_if_missing(cursor: sqlite3.Cursor, table_name: str,
                                column_name: str, column_definition: str) -> None:
@@ -1197,6 +1221,13 @@ class DBManager:
         cursor.execute(
             f"CREATE INDEX IF NOT EXISTS idx_file_index_album_time "
             f"ON {file_index.TABLE_NAME} ({file_index.ALBUM_TIME_EXPRESSION})"
+        )
+        # 相册列表排序覆盖索引：表达式与 ORDER BY 完全一致，人物筛选可分页时提前终止扫描
+        cursor.execute(
+            f"CREATE INDEX IF NOT EXISTS idx_file_index_album_sort "
+            f"ON {file_index.TABLE_NAME} ("
+            f"COALESCE({file_index.ALBUM_TIME_EXPRESSION}, ''), {file_index.COL_FILE_NAME}"
+            f")"
         )
 
 

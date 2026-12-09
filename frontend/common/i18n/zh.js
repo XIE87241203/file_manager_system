@@ -218,6 +218,7 @@ const I18nZh = {
         "delete_single_confirm_msg": "确定要将该文件移到回收站吗？原文件不会立即删除。",
         "delete_success": "已移到回收站",
         "delete_failed": "删除失败",
+        "delete_favorite_blocked": "收藏中的照片或视频不能直接删除，请先取消收藏",
         "download_failed": "下载失败",
         "preview_prev": "上一张",
         "preview_next": "下一张",

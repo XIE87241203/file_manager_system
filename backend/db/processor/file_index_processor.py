@@ -516,18 +516,25 @@ class FileIndexProcessor(BaseDBProcessor):
         if person_id is not None:
             assignment: type = DBConstants.FacePersonAssignment
             face: type = DBConstants.FaceEmbedding
-            people: type = DBConstants.FacePerson
+            # 先用一次行值 IN 物化该人物的文件集合（人脸归属 ∪ 人工覆盖），避免逐行执行相关子查询；
+            # 再排除被人工覆盖为其他人物的文件，语义与“人工分类优先”的原逐行判断保持一致。
             condition: str = (
-                f" AND (EXISTS ({override_match} AND o.{override.COL_CATEGORY} = ? "
-                f"AND o.{override.COL_PERSON_ID} = ?) OR (NOT EXISTS ({override_match}) "
-                f"AND EXISTS (SELECT 1 FROM {assignment.TABLE_NAME} a "
-                f"INNER JOIN {face.TABLE_NAME} fe ON fe.{face.COL_ID} = a.{assignment.COL_FACE_ID} "
-                f"INNER JOIN {people.TABLE_NAME} p ON p.{people.COL_ID} = a.{assignment.COL_PERSON_ID} "
+                f" AND ({table_name}.{file_index.COL_FILE_PATH}, {table_name}.{file_index.COL_FILE_MD5}) IN ("
+                f"SELECT fe.{face.COL_FILE_PATH}, fe.{face.COL_FILE_MD5} FROM {face.TABLE_NAME} fe "
+                f"INNER JOIN {assignment.TABLE_NAME} a ON a.{assignment.COL_FACE_ID} = fe.{face.COL_ID} "
                 f"WHERE a.{assignment.COL_PERSON_ID} = ? "
-                f"AND fe.{face.COL_FILE_PATH} = {table_name}.{file_index.COL_FILE_PATH} "
-                f"AND fe.{face.COL_FILE_MD5} = {table_name}.{file_index.COL_FILE_MD5})))"
+                f"UNION SELECT o.{override.COL_FILE_PATH}, o.{override.COL_FILE_MD5} "
+                f"FROM {override.TABLE_NAME} o "
+                f"WHERE o.{override.COL_CATEGORY} = ? AND o.{override.COL_PERSON_ID} = ?)"
+                f" AND NOT EXISTS (SELECT 1 FROM {override.TABLE_NAME} o "
+                f"WHERE o.{override.COL_FILE_PATH} = {table_name}.{file_index.COL_FILE_PATH} "
+                f"AND o.{override.COL_FILE_MD5} = {table_name}.{file_index.COL_FILE_MD5} "
+                f"AND (o.{override.COL_CATEGORY} IS NOT ? OR o.{override.COL_PERSON_ID} IS NOT ?))"
             )
-            return condition, [override.CATEGORY_PERSON, person_id, person_id]
+            return condition, [
+                person_id, override.CATEGORY_PERSON, person_id,
+                override.CATEGORY_PERSON, person_id
+            ]
         result_condition: str
         params: List[object] = ['image', category]
         if category == 'undetected':
@@ -753,7 +760,8 @@ class FileIndexProcessor(BaseDBProcessor):
             category (str): 可选照片分类，cat 表示含猫图片，undetected 表示已识别但无脸无猫图片。
             user_category_id (Optional[int]): 可选用户分类主键，仅返回归属该分类的媒体。
             favorite_user_id (Optional[int]): 可选用户主键，仅返回该用户已收藏的媒体。
-        返回值说明：CursorPaginationResult[FileIndexDBModel] - 不包含页码的游标分页结果对象。
+        返回值说明：CursorPaginationResult[FileIndexDBModel] - 不包含页码的游标分页结果对象；
+                  向下或向上游标翻页时 total 为 0 表示未知总数，首批与锚点定位返回精确总数。
         """
         table_name: str = DBConstants.FileIndex.TABLE_NAME
         col_id: str = DBConstants.FileIndex.COL_ID
@@ -812,11 +820,15 @@ class FileIndexProcessor(BaseDBProcessor):
         where_sql += user_filter
         query_params.extend(user_params)
 
-        count_query: str = f"SELECT COUNT(*) as total FROM {table_name} WHERE {where_sql}"
-        total_res: Optional[dict] = BaseDBProcessor._execute(
-            count_query, tuple(query_params), is_query=True, fetch_one=True
-        )
-        total: int = int(total_res['total']) if total_res else 0
+        # 向下或向上游标翻页时前端已保存总数，跳过全表计数以降低滚动加载耗时；锚点定位仍需精确总数
+        skip_total: bool = bool((last_path or before_path) and not anchor_path)
+        total: int = 0
+        if not skip_total:
+            count_query: str = f"SELECT COUNT(*) as total FROM {table_name} WHERE {where_sql}"
+            total_res: Optional[dict] = BaseDBProcessor._execute(
+                count_query, tuple(query_params), is_query=True, fetch_one=True
+            )
+            total = int(total_res['total']) if total_res else 0
 
         # 按路径读取主排序值、次级排序值和唯一 ID，支持向下、定位和向上三种取数方式
         cursor_sql: str = ''

@@ -3656,7 +3656,8 @@ const App = {
             const list = (data && data.list) || [];
             const existing = new Set(State.items.map(item => item.file_path));
             const freshList = list.filter(item => !existing.has(item.file_path));
-            State.total = (data && data.total) || 0;
+            // 翻页时后端不再重复统计总数，仅在返回有效总数（首批或锚点定位）时更新
+            if (data && typeof data.total === 'number' && data.total > 0) State.total = data.total;
             State.items = State.items.concat(freshList);
             if (list.length > 0) State.cursorPath = list[list.length - 1].file_path;
             State.hasMore = list.length > 0 && State.items.length < State.total;
@@ -3693,7 +3694,8 @@ const App = {
         API.fetchListByCursor({ before_path: firstPath }, (data) => {
             if (token !== State.queryToken) return;
             const list = (data && data.list) || [];
-            State.total = (data && data.total) || 0;
+            // 上翻页同样沿用首批总数，避免重复全表计数
+            if (data && typeof data.total === 'number' && data.total > 0) State.total = data.total;
             const anchorCard = State.cardMap.get(firstPath);
             const oldTop = anchorCard ? anchorCard.card.getBoundingClientRect().top : null;
             const inserted = UIController.prependItems(list);
@@ -4099,6 +4101,14 @@ const App = {
     deleteFiles(filePaths, fromPreview) {
         if (State.repoPermission !== 'admin') return;
         if (!filePaths || filePaths.length === 0) return;
+        // 收藏保护：当前用户已收藏的媒体需先取消收藏，才允许删除
+        const favoritePaths = new Set(
+            State.items.filter(item => item && item.is_favorite).map(item => item.file_path)
+        );
+        if (filePaths.some(path => favoritePaths.has(path))) {
+            Toast.show(I18nManager.t('album.delete_favorite_blocked'));
+            return;
+        }
         const message = filePaths.length > 1
             ? I18nManager.t('album.delete_confirm_msg', { count: filePaths.length })
             : I18nManager.t('album.delete_single_confirm_msg');

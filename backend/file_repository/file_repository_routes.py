@@ -1,6 +1,6 @@
 import os
 from dataclasses import asdict
-from typing import Any, Optional, Tuple
+from typing import Any, Optional, Set, Tuple
 
 from flask import Blueprint, request, send_file
 
@@ -14,6 +14,7 @@ from backend.common.timezone_utils import TimezoneUtils
 from backend.common.utils import Utils
 from backend.db.db_constants import DBConstants
 from backend.db.db_operations import DBOperations
+from backend.db.processor.album_favorite_processor import AlbumFavoriteProcessor
 from backend.file_repository.duplicate_check.duplicate_service import DuplicateService
 from backend.file_repository.file_service import FileService
 from backend.file_repository.recycle_bin_service import RecycleBinService
@@ -23,6 +24,7 @@ from backend.file_repository.thumbnail.thumbnail_path_utils import ThumbnailPath
 from backend.file_repository.thumbnail.thumbnail_service import ThumbnailService
 from backend.model.thumbnail_result import ThumbnailResult
 from backend.model.db.file_index_db_model import FileIndexDBModel
+from backend.model.db.user_db_model import UserDBModel
 from backend.user.user_service import userService
 
 # 创建文件仓库模块的蓝图
@@ -36,6 +38,16 @@ def _get_current_user() -> str:
     返回值说明：返回当前用户的用户名字符串
     """
     return getattr(request, 'username', 'Unknown')
+
+
+def _get_current_user_id() -> Optional[int]:
+    """
+    用途说明：把当前登录用户名转换为全局用户主键，供收藏保护等按用户独立的数据使用。
+    入参说明：无
+    返回值说明：Optional[int] - 用户主键；用户不存在或未登录时返回 None。
+    """
+    user: Optional[UserDBModel] = userService.get_user_by_username(_get_current_user())
+    return int(user.id) if user and user.id else None
 
 
 def _apply_display_timezone(items: list) -> None:
@@ -248,6 +260,20 @@ def move_to_recycle_bin():
 
     if not file_paths:
         return error_response(t('no_selection'), 400)
+
+    # 收藏保护：当前用户已收藏的媒体不允许直接移入回收站，需先在相册中取消收藏
+    user_id: Optional[int] = _get_current_user_id()
+    if user_id is not None:
+        try:
+            favorite_paths: Set[str] = AlbumFavoriteProcessor.get_favorite_paths(user_id, file_paths)
+        except Exception as e:
+            # 收藏状态查询失败时不阻断正常删除，仅记录日志
+            LogUtils.error(t('repo_delete_favorite_check_failed', error=str(e)))
+            favorite_paths = set()
+        if favorite_paths:
+            LogUtils.info(t('repo_delete_favorite_blocked_log',
+                            user=_get_current_user(), count=len(favorite_paths)))
+            return error_response(t('repo_delete_favorite_blocked'), 400)
 
     LogUtils.info(t('repo_move_to_recycle_log', user=_get_current_user(), count=len(file_paths)))
 

@@ -81,7 +81,8 @@ def mark_changelog_read() -> Tuple[Any, int]:
     if not isinstance(data, dict) or not isinstance(data.get('version'), str):
         return error_response(t('sys_changelog_version_invalid'), 400)
     version: str = data['version'].strip()
-    if not ChangelogService.is_known_version(version):
+    # 当前程序版本始终允许标记为已读，避免更新日志漏建对应版本条目时保存失败
+    if version != GlobalConfig.APP_VERSION and not ChangelogService.is_known_version(version):
         return error_response(t('sys_changelog_version_unknown'), 400)
     if not userService.mark_changelog_seen(request.username, version):
         return error_response(t('sys_changelog_save_failed'), 500)

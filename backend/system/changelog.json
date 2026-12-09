@@ -1,6 +1,58 @@
 {
   "entries": [
     {
+      "version": "1.1.10",
+      "date": "2026-12-09",
+      "highlights": [
+        {
+          "zh": "优化人物分类相册的加载速度：新增相册排序索引和人脸路径复合索引，人物筛选改为一次性取出该人物的照片集合，滚动翻页时不再重复统计总数，照片较多的人物打开和浏览更顺畅。",
+          "en": "Person album loading is faster: added an album sorting index and a composite face-path index, person filtering now loads the person's photo set once, and scrolling no longer re-counts the total. Albums with many photos open and scroll more smoothly."
+        },
+        {
+          "zh": "已收藏的照片或视频不再允许直接删除，点击删除会提示先取消收藏，避免误删收藏内容；前端会提前拦截，后端也会再次校验。",
+          "en": "Favorited photos and videos can no longer be deleted directly. Deletion now asks you to remove them from favorites first, preventing accidental loss, and the rule is enforced in both the frontend and backend."
+        },
+        {
+          "zh": "修复首页更新日志已读状态保存失败的问题，补齐 1.1.9 的更新日志内容，并允许在版本条目缺失时仍保存当前版本。",
+          "en": "Fixed the changelog read state failing to save on the home page, added the missing 1.1.9 changelog content, and allowed the current version to be marked as read even when its entry is missing."
+        },
+        {
+          "zh": "稳定性修复：异步任务提交失败时状态会回滚为错误并解除停止标记，扫描任务复用数据库连接，接口异常信息统一脱敏，避免暴露内部细节。",
+          "en": "Stability fixes: async tasks now roll back to an error state when submission fails, scan tasks reuse database connections, and API error details are sanitized to avoid exposing internal information."
+        }
+      ],
+      "rebuild_index_notice": {
+        "zh": "本次升级会自动补充相册排序和人物匹配索引，无需重建文件索引，更新并重启服务即可。",
+        "en": "This update automatically adds album sorting and face matching indexes. No file index rebuild is required; update and restart the service to apply it."
+      }
+    },
+    {
+      "version": "1.1.9",
+      "date": "2026-12-09",
+      "highlights": [
+        {
+          "zh": "相册新增用户自定义分类：管理员可以在相册设置和「加入分类」弹窗中新建、重命名、删除分类，分类名后显示当前媒体数量，已存在的同名分类会被拒绝。",
+          "en": "Albums now support user-defined categories: administrators can create, rename, and delete categories in album settings and the Add to Category dialog. Each category shows its current media count, and duplicate names are rejected."
+        },
+        {
+          "zh": "相册侧边栏新增分类筛选和「仅看收藏」筛选，卡片与预览均可一键收藏或取消收藏；分类与收藏按用户、按仓库独立保存，互不影响。",
+          "en": "The album sidebar now supports category filtering and a favorites-only filter, and both cards and previews can toggle favorites in one click. Categories and favorites are stored per user and per repository."
+        },
+        {
+          "zh": "文件改名或移动时，分类归属和收藏会自动跟随新路径；永久删除时一并清理，不会留下无效记录。同时修复取消全部媒体类型后仍返回其他文件的问题。",
+          "en": "When files are renamed or moved, category assignments and favorites follow the new path automatically and are cleaned up on permanent deletion without leaving stale records. Also fixed media type filters returning other files after all types were unchecked."
+        },
+        {
+          "zh": "本次升级会自动创建分类与收藏相关数据表，无需重建文件索引，更新并重启服务即可。",
+          "en": "This update automatically creates the category and favorite tables. No file index rebuild is required; update and restart the service to apply it."
+        }
+      ],
+      "rebuild_index_notice": {
+        "zh": "本次升级无需重建文件索引，更新并重启服务即可。",
+        "en": "No file index rebuild is required. Update and restart the service to apply this release."
+      }
+    },
+    {
       "version": "1.1.8",
       "date": "2026-12-07",
       "highlights": [

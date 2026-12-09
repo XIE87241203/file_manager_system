@@ -218,6 +218,7 @@ const I18nEn = {
         "delete_single_confirm_msg": "Move this file to the recycle bin? The original file will not be deleted immediately.",
         "delete_success": "Moved to recycle bin",
         "delete_failed": "Delete failed",
+        "delete_favorite_blocked": "Favorited photos and videos cannot be deleted directly. Please remove them from favorites first",
         "download_failed": "Download failed",
         "preview_prev": "Previous",
         "preview_next": "Next",

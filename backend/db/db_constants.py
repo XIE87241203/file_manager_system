@@ -3,7 +3,7 @@ class DBConstants:
     用途：数据库表名及列名常量类，统一管理所有数据库结构相关的硬编码字符串
     """
 
-    DB_VERSION: int = 31  # 当前数据库版本，升级至 31 以保存相册用户分类与用户收藏
+    DB_VERSION: int = 32  # 当前数据库版本，升级至 32 以补充相册排序与人脸文件复合索引
 
     class VersionInfo:
         """用途：version_info 表相关的常量"""
