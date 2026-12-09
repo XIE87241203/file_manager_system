@@ -765,7 +765,8 @@ def generate_missing_thumbnails() -> Tuple[Any, int]:
         result: ThumbnailDispatchResult = ThumbnailService.dispatch_missing_media_thumbnails()
     except Exception as e:
         LogUtils.error(t('thumb_missing_generate_error', user=username, repo_id=repo_id, error=str(e)))
-        return error_response(t('thumb_missing_generate_failed', error=str(e)), 500)
+        # 异常详情仅写日志，接口返回通用失败文案
+        return error_response(t('thumb_missing_generate_failed', error=t('internal_error_generic')), 500)
 
     if result.enqueued_count > 0:
         message: str = t('thumb_missing_generate_success', count=result.enqueued_count)

@@ -5,6 +5,8 @@ TRANSLATIONS = {
     "request_data_empty": "请求数据不能为空",
     "params_missing": "参数缺失",
     "internal_error": "服务器内部错误: {error}",
+    "internal_error_generic": "服务器内部错误，请稍后重试",
+    "async_task_submit_status": "{name}: 任务提交失败，请稍后重试",
     "add_success": "添加成功",
     "add_failed": "添加失败",
     "delete_success": "已成功删除 {count} 条记录",

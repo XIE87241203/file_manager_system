@@ -5,6 +5,8 @@ TRANSLATIONS = {
     "request_data_empty": "Request data cannot be empty",
     "params_missing": "Parameters missing",
     "internal_error": "Internal server error: {error}",
+    "internal_error_generic": "Internal server error, please try again later",
+    "async_task_submit_status": "{name}: Failed to submit task, please try again later",
     "add_success": "Added successfully",
     "add_failed": "Failed to add",
     "delete_success": "Successfully deleted {count} records",

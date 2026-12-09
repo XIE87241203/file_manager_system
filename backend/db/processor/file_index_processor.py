@@ -1157,14 +1157,16 @@ class FileIndexProcessor(BaseDBProcessor):
         return res is not None
 
     @staticmethod
-    def check_path_exists(file_path: str) -> bool:
+    def check_path_exists(file_path: str, conn: Optional[sqlite3.Connection] = None) -> bool:
         """
         用途说明：检查指定文件路径是否已存在于数据库中。
-        入参说明：file_path (str): 待检查的文件路径。
+        入参说明：
+            file_path (str): 待检查的文件路径。
+            conn (Optional[sqlite3.Connection]): 可选外部连接；批量扫描时复用同一连接避免反复建连。
         返回值说明：存在返回 True，否则返回 False。
         """
         query: str = f"SELECT 1 FROM {DBConstants.FileIndex.TABLE_NAME} WHERE {DBConstants.FileIndex.COL_FILE_PATH} = ? LIMIT 1"
-        res: Optional[dict] = BaseDBProcessor._execute(query, (file_path,), is_query=True, fetch_one=True)
+        res: Optional[dict] = BaseDBProcessor._execute(query, (file_path,), is_query=True, fetch_one=True, conn=conn)
         return res is not None
 
     @staticmethod
