@@ -1,0 +1,738 @@
+{
+  "schema_version": 1,
+  "verified_commit": "91c843f",
+  "counts": {
+    "backend_py": 148,
+    "frontend_js": 57,
+    "frontend_html": 18,
+    "frontend_css": 29,
+    "api_routes": 112,
+    "backend_i18n_keys": 751,
+    "frontend_i18n_keys": 840,
+    "db_version": 33
+  },
+  "modules": [
+    {
+      "id": "backend",
+      "title": "应用入口与蓝图注册",
+      "keywords": [
+        "Flask",
+        "Waitress",
+        "启动流程"
+      ],
+      "wiki": [
+        "docs/wiki/01-启动与架构.md"
+      ],
+      "file_count": 1,
+      "route_count": 1,
+      "entry_files": [
+        "backend/main.py"
+      ],
+      "source_files": [
+        "backend/main.py"
+      ]
+    },
+    {
+      "id": "backend/album",
+      "title": "相册、人脸识别与用户分类",
+      "keywords": [
+        "相册",
+        "人脸",
+        "人物聚类",
+        "收藏"
+      ],
+      "wiki": [
+        "docs/wiki/05-相册与人脸识别.md"
+      ],
+      "file_count": 9,
+      "route_count": 29,
+      "entry_files": [
+        "backend/album/album_routes.py"
+      ],
+      "source_files": [
+        "backend/album/album_routes.py",
+        "backend/album/album_service.py",
+        "backend/album/album_user_category_service.py",
+        "backend/album/face_candidate_filter.py",
+        "backend/album/face_embedding_utils.py",
+        "backend/album/face_engine.py",
+        "backend/album/face_people_service.py",
+        "backend/album/face_pipeline.py",
+        "backend/album/face_service.py"
+      ]
+    },
+    {
+      "id": "backend/auth",
+      "title": "登录认证与请求鉴权",
+      "keywords": [
+        "Token",
+        "登录",
+        "权限"
+      ],
+      "wiki": [
+        "docs/wiki/01-启动与架构.md"
+      ],
+      "file_count": 3,
+      "route_count": 2,
+      "entry_files": [
+        "backend/auth/auth_routes.py"
+      ],
+      "source_files": [
+        "backend/auth/auth_manager.py",
+        "backend/auth/auth_middleware.py",
+        "backend/auth/auth_routes.py"
+      ]
+    },
+    {
+      "id": "backend/common",
+      "title": "通用基础设施",
+      "keywords": [
+        "异常捕获",
+        "日志",
+        "线程池",
+        "进度",
+        "i18n"
+      ],
+      "wiki": [
+        "docs/wiki/01-启动与架构.md",
+        "docs/wiki/08-i18n与校验.md"
+      ],
+      "file_count": 15,
+      "route_count": 0,
+      "entry_files": [],
+      "source_files": [
+        "backend/common/base_async_service.py",
+        "backend/common/file_type_enum.py",
+        "backend/common/filename_sort_utils.py",
+        "backend/common/global_error_handler.py",
+        "backend/common/heartbeat_service.py",
+        "backend/common/i18n_utils.py",
+        "backend/common/log_utils.py",
+        "backend/common/password_utils.py",
+        "backend/common/progress_manager.py",
+        "backend/common/repo_context.py",
+        "backend/common/response.py",
+        "backend/common/similarity_type.py",
+        "backend/common/thread_pool.py",
+        "backend/common/timezone_utils.py",
+        "backend/common/utils.py"
+      ]
+    },
+    {
+      "id": "backend/db",
+      "title": "SQLite 持久化与版本迁移",
+      "keywords": [
+        "SQLite",
+        "DB_VERSION",
+        "迁移",
+        "索引"
+      ],
+      "wiki": [
+        "docs/wiki/02-数据库与迁移.md"
+      ],
+      "file_count": 24,
+      "route_count": 0,
+      "entry_files": [],
+      "source_files": [
+        "backend/db/db_constants.py",
+        "backend/db/db_manager.py",
+        "backend/db/db_operations.py",
+        "backend/db/file_index_lifecycle_adapter.py",
+        "backend/db/file_index_lifecycle_manager.py",
+        "backend/db/processor/album_favorite_processor.py",
+        "backend/db/processor/album_user_category_processor.py",
+        "backend/db/processor/already_entered_file_processor.py",
+        "backend/db/processor/base_db_processor.py",
+        "backend/db/processor/batch_check_processor.py",
+        "backend/db/processor/duplicate_group_processor.py",
+        "backend/db/processor/duplicate_ignore_processor.py",
+        "backend/db/processor/face_data_processor.py",
+        "backend/db/processor/face_people_processor.py",
+        "backend/db/processor/file_index_processor.py",
+        "backend/db/processor/file_repo_detail_processor.py",
+        "backend/db/processor/history_file_index_processor.py",
+        "backend/db/processor/image_feature_processor.py",
+        "backend/db/processor/organize_record_processor.py",
+        "backend/db/processor/organize_setting_processor.py",
+        "backend/db/processor/pending_entry_file_processor.py",
+        "backend/db/processor/video_feature_processor.py",
+        "backend/db/processor_manager.py",
+        "backend/db/search_query_helper.py"
+      ]
+    },
+    {
+      "id": "backend/file_name_repository",
+      "title": "文件名库与批量检测",
+      "keywords": [
+        "待录入",
+        "已录入",
+        "批量检测"
+      ],
+      "wiki": [
+        "docs/wiki/03-文件索引与扫描生命周期.md"
+      ],
+      "file_count": 4,
+      "route_count": 12,
+      "entry_files": [
+        "backend/file_name_repository/file_name_repository_routes.py"
+      ],
+      "source_files": [
+        "backend/file_name_repository/already_entered_file_service.py",
+        "backend/file_name_repository/batch_check_service.py",
+        "backend/file_name_repository/file_name_repository_routes.py",
+        "backend/file_name_repository/pending_entry_file_service.py"
+      ]
+    },
+    {
+      "id": "backend/file_repository",
+      "title": "文件仓库、扫描、查重与回收站",
+      "keywords": [
+        "扫描",
+        "查重",
+        "忽略清单",
+        "回收站"
+      ],
+      "wiki": [
+        "docs/wiki/03-文件索引与扫描生命周期.md",
+        "docs/wiki/04-查重与忽略清单.md"
+      ],
+      "file_count": 23,
+      "route_count": 32,
+      "entry_files": [
+        "backend/file_repository/file_repository_routes.py"
+      ],
+      "source_files": [
+        "backend/file_repository/auto_scan_service.py",
+        "backend/file_repository/base_file_service.py",
+        "backend/file_repository/duplicate_check/checker/base_checker.py",
+        "backend/file_repository/duplicate_check/checker/image_checker.py",
+        "backend/file_repository/duplicate_check/checker/md5_checker.py",
+        "backend/file_repository/duplicate_check/checker/video/utils/video_analyzer.py",
+        "backend/file_repository/duplicate_check/checker/video/utils/video_comparison_util.py",
+        "backend/file_repository/duplicate_check/checker/video/utils/video_similarity_Tree.py",
+        "backend/file_repository/duplicate_check/checker/video/video_checker.py",
+        "backend/file_repository/duplicate_check/duplicate_check_helper.py",
+        "backend/file_repository/duplicate_check/duplicate_service.py",
+        "backend/file_repository/file_info_service.py",
+        "backend/file_repository/file_lifecycle_service.py",
+        "backend/file_repository/file_repository_routes.py",
+        "backend/file_repository/file_service.py",
+        "backend/file_repository/media_location_service.py",
+        "backend/file_repository/media_time_service.py",
+        "backend/file_repository/recycle_bin_service.py",
+        "backend/file_repository/scan_service.py",
+        "backend/file_repository/thumbnail/thumbnail_generator.py",
+        "backend/file_repository/thumbnail/thumbnail_path_utils.py",
+        "backend/file_repository/thumbnail/thumbnail_service.py",
+        "backend/file_repository/thumbnail/video_thumbnail_worker.py"
+      ]
+    },
+    {
+      "id": "backend/i18n",
+      "title": "后端多语言资源",
+      "keywords": [
+        "zh.py",
+        "en.py",
+        "key 对齐"
+      ],
+      "wiki": [
+        "docs/wiki/08-i18n与校验.md"
+      ],
+      "file_count": 2,
+      "route_count": 0,
+      "entry_files": [],
+      "source_files": [
+        "backend/i18n/en.py",
+        "backend/i18n/zh.py"
+      ]
+    },
+    {
+      "id": "backend/model",
+      "title": "API 返回数据类",
+      "keywords": [
+        "Result",
+        "dataclass"
+      ],
+      "wiki": [
+        "docs/wiki/01-启动与架构.md"
+      ],
+      "file_count": 43,
+      "route_count": 0,
+      "entry_files": [],
+      "source_files": [
+        "backend/model/album_axis_item_result.py",
+        "backend/model/album_axis_result.py",
+        "backend/model/album_item_result.py",
+        "backend/model/album_settings_result.py",
+        "backend/model/album_user_category_result.py",
+        "backend/model/batch_check_result.py",
+        "backend/model/cursor_pagination_result.py",
+        "backend/model/db/album_axis_item_db_model.py",
+        "backend/model/db/album_user_category_db_model.py",
+        "backend/model/db/already_entered_file_db_model.py",
+        "backend/model/db/batch_check_db_model.py",
+        "backend/model/db/duplicate_group_db_model.py",
+        "backend/model/db/face_embedding_db_model.py",
+        "backend/model/db/face_file_index_state_db_model.py",
+        "backend/model/db/face_person_assignment_db_model.py",
+        "backend/model/db/face_person_db_model.py",
+        "backend/model/db/face_queue_item_db_model.py",
+        "backend/model/db/file_index_db_model.py",
+        "backend/model/db/file_repo_detail_db_model.py",
+        "backend/model/db/history_file_index_db_model.py",
+        "backend/model/db/image_feature_db_model.py",
+        "backend/model/db/organize_record_db_model.py",
+        "backend/model/db/organize_setting_db_model.py",
+        "backend/model/db/pending_entry_file_db_model.py",
+        "backend/model/db/photo_category_override_db_model.py",
+        "backend/model/db/user_db_model.py",
+        "backend/model/db/user_repository_permission_db_model.py",
+        "backend/model/db/video_feature_db_model.py",
+        "backend/model/duplicate_group_result.py",
+        "backend/model/face_index_result.py",
+        "backend/model/face_people_cluster_info.py",
+        "backend/model/face_person_result.py",
+        "backend/model/face_recognition_info.py",
+        "backend/model/file_lifecycle_result.py",
+        "backend/model/file_move_info.py",
+        "backend/model/pagination_result.py",
+        "backend/model/photo_category_batch_correction_result.py",
+        "backend/model/photo_category_correction_result.py",
+        "backend/model/photo_category_counts_result.py",
+        "backend/model/thumbnail_dispatch_result.py",
+        "backend/model/thumbnail_result.py",
+        "backend/model/thumbnail_usage_result.py",
+        "backend/model/video_file_info_result.py"
+      ]
+    },
+    {
+      "id": "backend/organize",
+      "title": "文件整理模块",
+      "keywords": [
+        "整理记录",
+        "重命名脚本"
+      ],
+      "wiki": [
+        "docs/wiki/01-启动与架构.md"
+      ],
+      "file_count": 6,
+      "route_count": 10,
+      "entry_files": [
+        "backend/organize/organize_routes.py"
+      ],
+      "source_files": [
+        "backend/organize/organize_models.py",
+        "backend/organize/organize_record_service.py",
+        "backend/organize/organize_routes.py",
+        "backend/organize/organize_service.py",
+        "backend/organize/organize_task_service.py",
+        "backend/organize/rename_script.py"
+      ]
+    },
+    {
+      "id": "backend/repository",
+      "title": "多仓库元数据管理",
+      "keywords": [
+        "仓库",
+        "默认仓库"
+      ],
+      "wiki": [
+        "docs/wiki/02-数据库与迁移.md"
+      ],
+      "file_count": 4,
+      "route_count": 6,
+      "entry_files": [
+        "backend/repository/repository_routes.py"
+      ],
+      "source_files": [
+        "backend/repository/repository_db_model.py",
+        "backend/repository/repository_result.py",
+        "backend/repository/repository_routes.py",
+        "backend/repository/repository_service.py"
+      ]
+    },
+    {
+      "id": "backend/setting",
+      "title": "系统设置与业务配置",
+      "keywords": [
+        "setting.json",
+        "配置回调"
+      ],
+      "wiki": [
+        "docs/wiki/01-启动与架构.md"
+      ],
+      "file_count": 3,
+      "route_count": 2,
+      "entry_files": [
+        "backend/setting/setting_routes.py"
+      ],
+      "source_files": [
+        "backend/setting/setting_models.py",
+        "backend/setting/setting_routes.py",
+        "backend/setting/setting_service.py"
+      ]
+    },
+    {
+      "id": "backend/system",
+      "title": "版本、更新日志与系统维护",
+      "keywords": [
+        "版本",
+        "更新日志",
+        "日志清理"
+      ],
+      "wiki": [
+        "docs/wiki/10-版本变更记录.md"
+      ],
+      "file_count": 5,
+      "route_count": 7,
+      "entry_files": [
+        "backend/system/system_routes.py"
+      ],
+      "source_files": [
+        "backend/system/changelog_models.py",
+        "backend/system/changelog_service.py",
+        "backend/system/log_cleanup_service.py",
+        "backend/system/system_routes.py",
+        "backend/system/system_service.py"
+      ]
+    },
+    {
+      "id": "backend/task_center",
+      "title": "异步任务中心",
+      "keywords": [
+        "任务状态",
+        "轮询",
+        "停止"
+      ],
+      "wiki": [
+        "docs/wiki/06-任务中心与异步任务.md"
+      ],
+      "file_count": 3,
+      "route_count": 2,
+      "entry_files": [
+        "backend/task_center/task_routes.py"
+      ],
+      "source_files": [
+        "backend/task_center/task_center_service.py",
+        "backend/task_center/task_models.py",
+        "backend/task_center/task_routes.py"
+      ]
+    },
+    {
+      "id": "backend/user",
+      "title": "全局用户与仓库权限",
+      "keywords": [
+        "用户管理",
+        "登录历史",
+        "权限"
+      ],
+      "wiki": [
+        "docs/wiki/01-启动与架构.md"
+      ],
+      "file_count": 3,
+      "route_count": 9,
+      "entry_files": [
+        "backend/user/user_routes.py"
+      ],
+      "source_files": [
+        "backend/user/user_models.py",
+        "backend/user/user_routes.py",
+        "backend/user/user_service.py"
+      ]
+    },
+    {
+      "id": "frontend/album",
+      "title": "相册浏览与设置页面",
+      "keywords": [
+        "相册",
+        "人物",
+        "照片分类"
+      ],
+      "wiki": [
+        "docs/wiki/05-相册与人脸识别.md"
+      ],
+      "file_count": 12,
+      "route_count": 0,
+      "entry_files": [
+        "frontend/album/album_browse.html",
+        "frontend/album/album_setting.html",
+        "frontend/album/photo_categories.html"
+      ],
+      "source_files": [
+        "frontend/album/album_browse.js",
+        "frontend/album/album_browse_request.js",
+        "frontend/album/album_setting.js",
+        "frontend/album/album_setting_request.js",
+        "frontend/album/photo_categories.js",
+        "frontend/album/photo_categories_request.js",
+        "frontend/album/album_browse.html",
+        "frontend/album/album_setting.html",
+        "frontend/album/photo_categories.html",
+        "frontend/album/album_browse.css",
+        "frontend/album/album_setting.css",
+        "frontend/album/photo_categories.css"
+      ]
+    },
+    {
+      "id": "frontend/common",
+      "title": "前端公共库与 UI 组件",
+      "keywords": [
+        "Request",
+        "Toast",
+        "UIComponents",
+        "i18n"
+      ],
+      "wiki": [
+        "docs/wiki/07-前端页面与组件约定.md"
+      ],
+      "file_count": 32,
+      "route_count": 0,
+      "entry_files": [],
+      "source_files": [
+        "frontend/common/appearance_manager.js",
+        "frontend/common/common.js",
+        "frontend/common/current_tasks/current_tasks.js",
+        "frontend/common/current_tasks/current_tasks_request.js",
+        "frontend/common/error_reporter.js",
+        "frontend/common/header_toolbar/default/default_header_toolbar.js",
+        "frontend/common/header_toolbar/search/search_header_toolbar.js",
+        "frontend/common/i18n/en.js",
+        "frontend/common/i18n/i18n_utils.js",
+        "frontend/common/i18n/zh.js",
+        "frontend/common/lib/crypto-js.min.js",
+        "frontend/common/media_preview/media_preview.js",
+        "frontend/common/page_bar/page_bar.js",
+        "frontend/common/repo_context.js",
+        "frontend/common/repository_request.js",
+        "frontend/common/request.js",
+        "frontend/common/theme_manager.js",
+        "frontend/common/thumbnail_queue/thumbnail_queue.js",
+        "frontend/common/toast.js",
+        "frontend/common/ui_components.js",
+        "frontend/common/widget/progress_button.js",
+        "frontend/common/appearance_manager.css",
+        "frontend/common/common.css",
+        "frontend/common/current_tasks/current_tasks.css",
+        "frontend/common/header_toolbar/default/default_header_toolbar.css",
+        "frontend/common/header_toolbar/search/search_header_toolbar.css",
+        "frontend/common/media_preview/media_preview.css",
+        "frontend/common/page_bar/page_bar.css",
+        "frontend/common/table.css",
+        "frontend/common/themes/dark/theme.css",
+        "frontend/common/themes/light/theme.css",
+        "frontend/common/widget/progress_button.css"
+      ]
+    },
+    {
+      "id": "frontend/file_name_repository",
+      "title": "文件名库页面",
+      "keywords": [
+        "待录入",
+        "已录入",
+        "批量录入"
+      ],
+      "wiki": [
+        "docs/wiki/03-文件索引与扫描生命周期.md"
+      ],
+      "file_count": 16,
+      "route_count": 0,
+      "entry_files": [
+        "frontend/file_name_repository/already_entered_file/already_entered_file.html",
+        "frontend/file_name_repository/pending_entry_file/batch_entry/batch_check_results.html",
+        "frontend/file_name_repository/pending_entry_file/batch_entry/batch_entry.html",
+        "frontend/file_name_repository/pending_entry_file/pending_entry_file.html"
+      ],
+      "source_files": [
+        "frontend/file_name_repository/already_entered_file/already_entered_file.js",
+        "frontend/file_name_repository/already_entered_file/already_entered_file_request.js",
+        "frontend/file_name_repository/pending_entry_file/batch_entry/batch_check_results.js",
+        "frontend/file_name_repository/pending_entry_file/batch_entry/batch_check_results_request.js",
+        "frontend/file_name_repository/pending_entry_file/batch_entry/batch_entry.js",
+        "frontend/file_name_repository/pending_entry_file/batch_entry/batch_entry_request.js",
+        "frontend/file_name_repository/pending_entry_file/pending_entry_file.js",
+        "frontend/file_name_repository/pending_entry_file/pending_entry_file_request.js",
+        "frontend/file_name_repository/already_entered_file/already_entered_file.html",
+        "frontend/file_name_repository/pending_entry_file/batch_entry/batch_check_results.html",
+        "frontend/file_name_repository/pending_entry_file/batch_entry/batch_entry.html",
+        "frontend/file_name_repository/pending_entry_file/pending_entry_file.html",
+        "frontend/file_name_repository/already_entered_file/already_entered_file.css",
+        "frontend/file_name_repository/pending_entry_file/batch_entry/batch_check_results.css",
+        "frontend/file_name_repository/pending_entry_file/batch_entry/batch_entry.css",
+        "frontend/file_name_repository/pending_entry_file/pending_entry_file.css"
+      ]
+    },
+    {
+      "id": "frontend/file_repository",
+      "title": "文件仓库、查重与回收站页面",
+      "keywords": [
+        "查重",
+        "忽略清单",
+        "回收站"
+      ],
+      "wiki": [
+        "docs/wiki/04-查重与忽略清单.md"
+      ],
+      "file_count": 12,
+      "route_count": 0,
+      "entry_files": [
+        "frontend/file_repository/duplicate_check/duplicate_check.html",
+        "frontend/file_repository/file_repository.html",
+        "frontend/file_repository/recycle_bin/recycle_bin.html"
+      ],
+      "source_files": [
+        "frontend/file_repository/duplicate_check/duplicate_check.js",
+        "frontend/file_repository/duplicate_check/duplicate_check_request.js",
+        "frontend/file_repository/file_repository.js",
+        "frontend/file_repository/file_repository_request.js",
+        "frontend/file_repository/recycle_bin/recycle_bin.js",
+        "frontend/file_repository/recycle_bin/recycle_bin_request.js",
+        "frontend/file_repository/duplicate_check/duplicate_check.html",
+        "frontend/file_repository/file_repository.html",
+        "frontend/file_repository/recycle_bin/recycle_bin.html",
+        "frontend/file_repository/duplicate_check/duplicate_check.css",
+        "frontend/file_repository/file_repository.css",
+        "frontend/file_repository/recycle_bin/recycle_bin.css"
+      ]
+    },
+    {
+      "id": "frontend/home",
+      "title": "首页与仓库切换",
+      "keywords": [
+        "统计",
+        "更新日志"
+      ],
+      "wiki": [
+        "docs/wiki/01-启动与架构.md"
+      ],
+      "file_count": 4,
+      "route_count": 0,
+      "entry_files": [
+        "frontend/home/home.html"
+      ],
+      "source_files": [
+        "frontend/home/home.js",
+        "frontend/home/home_request.js",
+        "frontend/home/home.html",
+        "frontend/home/home.css"
+      ]
+    },
+    {
+      "id": "frontend/login",
+      "title": "登录页面",
+      "keywords": [
+        "登录",
+        "Token"
+      ],
+      "wiki": [
+        "docs/wiki/01-启动与架构.md"
+      ],
+      "file_count": 4,
+      "route_count": 0,
+      "entry_files": [
+        "frontend/login/login.html"
+      ],
+      "source_files": [
+        "frontend/login/login.js",
+        "frontend/login/login_request.js",
+        "frontend/login/login.html",
+        "frontend/login/login.css"
+      ]
+    },
+    {
+      "id": "frontend/organize",
+      "title": "整理任务与记录页面",
+      "keywords": [
+        "整理"
+      ],
+      "wiki": [
+        "docs/wiki/01-启动与架构.md"
+      ],
+      "file_count": 12,
+      "route_count": 0,
+      "entry_files": [
+        "frontend/organize/organize_records.html",
+        "frontend/organize/organize_setting.html",
+        "frontend/organize/organize_task.html"
+      ],
+      "source_files": [
+        "frontend/organize/organize_records.js",
+        "frontend/organize/organize_records_request.js",
+        "frontend/organize/organize_setting.js",
+        "frontend/organize/organize_setting_request.js",
+        "frontend/organize/organize_task.js",
+        "frontend/organize/organize_task_request.js",
+        "frontend/organize/organize_records.html",
+        "frontend/organize/organize_setting.html",
+        "frontend/organize/organize_task.html",
+        "frontend/organize/organize_records.css",
+        "frontend/organize/organize_setting.css",
+        "frontend/organize/organize_task.css"
+      ]
+    },
+    {
+      "id": "frontend/setting",
+      "title": "系统设置页面",
+      "keywords": [
+        "用户管理",
+        "查重设置"
+      ],
+      "wiki": [
+        "docs/wiki/04-查重与忽略清单.md"
+      ],
+      "file_count": 4,
+      "route_count": 0,
+      "entry_files": [
+        "frontend/setting/setting.html"
+      ],
+      "source_files": [
+        "frontend/setting/setting.js",
+        "frontend/setting/setting_request.js",
+        "frontend/setting/setting.html",
+        "frontend/setting/setting.css"
+      ]
+    },
+    {
+      "id": "frontend/system",
+      "title": "系统日志页面",
+      "keywords": [
+        "日志"
+      ],
+      "wiki": [
+        "docs/wiki/09-运维部署与故障排查.md"
+      ],
+      "file_count": 4,
+      "route_count": 0,
+      "entry_files": [
+        "frontend/system/logs/logs.html"
+      ],
+      "source_files": [
+        "frontend/system/logs/logs.js",
+        "frontend/system/logs/logs_request.js",
+        "frontend/system/logs/logs.html",
+        "frontend/system/logs/logs.css"
+      ]
+    },
+    {
+      "id": "frontend/video_player",
+      "title": "视频播放页面",
+      "keywords": [
+        "ArtPlayer",
+        "流媒体"
+      ],
+      "wiki": [
+        "docs/wiki/07-前端页面与组件约定.md"
+      ],
+      "file_count": 4,
+      "route_count": 0,
+      "entry_files": [
+        "frontend/video_player/video_player.html"
+      ],
+      "source_files": [
+        "frontend/video_player/video_player.js",
+        "frontend/video_player/video_player_request.js",
+        "frontend/video_player/video_player.html",
+        "frontend/video_player/video_player.css"
+      ]
+    }
+  ]
+}

@@ -167,3 +167,5 @@ log/
 setting.json
 MEMO.md
 deploy/
+# 旧工具生成的 wiki 缓存，内容已过期且未入库，禁止作为文档来源
+.qoder/repowiki/

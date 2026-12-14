@@ -18,6 +18,14 @@
 - **身份验证**: 除登录接口外，所有前后端交互必须通过 Token 验证。Token 存储于浏览器 Cookie，后端通过 `AuthManager` 校验。
 - **工具调用**: AI 在执行修改任务时，必须正确调用 IDE 提供的工具方法（如 `write_file`, `replace_text`）来确保代码修改的准确性。
 
+## 0.1 项目文档与维护职责（强制）
+- **先读文档**：接手任何任务的第一步是阅读 `docs/INDEX.md`，再按索引打开对应的 `docs/wiki/` 主题页，最后才进入源码；禁止仅凭搜索结果盲改。
+- **机器索引只读**：`docs/ai/` 下的 JSON 与路由表由 `tools/gen_docs_index.py` 生成，禁止手工编辑。改动代码后必须运行 `python tools/gen_docs_index.py --check` 确认无 ERROR；涉及路由、模块职责或表结构变化时先运行不带参数的命令重新生成。
+- **wiki 同步**：修改设计约定、查重/扫描/相册/任务等核心逻辑或数据库版本时，同步更新对应 wiki 页正文与 front-matter 中的 `verified_commit`，并在源码基准变化时更新 `docs/BASELINE`。
+- **规范单一来源**：本文件是代码规范的唯一来源；新增约定写进本文件，不在 wiki 中重复规范条款，wiki 只记录设计意图、流程与坑点。
+- **废弃来源**：`.qoder/repowiki/` 是基于旧提交 `c076ba5` 的未入库缓存，`source_files` 为空且内容过期；禁止读取、引用或据此改动代码。项目文档以 `docs/INDEX.md` 与 `docs/wiki/` 为准。
+- **长期维护**：每次完成实质改动后都必须检查是否需要更新 wiki 与本规范，避免文档再次落后代码。
+
 ## 1. 目录结构与组织
 - **`/backend`**: 后端逻辑（Python/Flask），按功能模块划分（如 `auth/`, `setting/`）。
 - **`/frontend`**: 前端界面（HTML/JS/CSS）。

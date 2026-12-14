@@ -1,0 +1,4651 @@
+{
+  "schema_version": 1,
+  "verified_commit": "91c843f",
+  "files": [
+    {
+      "path": "backend/album/album_routes.py",
+      "module": "backend/album",
+      "role": "route",
+      "lines": 932,
+      "symbols": [
+        "_get_current_user:52",
+        "_get_current_user_id:61",
+        "_apply_repo_id_from_query:71",
+        "_parse_positive_int:87",
+        "_can_manage_face_people:102",
+        "_can_manage_album_categories:114",
+        "_parse_file_types:126",
+        "_validate_album_category_name:146",
+        "list_album_media:164",
+        "get_album_category_counts:218",
+        "get_album_axis:234",
+        "list_album_user_categories:294",
+        "create_album_user_category:310",
+        "rename_album_user_category:333",
+        "delete_album_user_category:358",
+        "assign_album_user_category:383",
+        "toggle_album_favorite:425",
+        "list_album_people:461",
+        "get_album_person:486",
+        "rename_album_person:502",
+        "batch_rename_album_people:530",
+        "get_album_face_file:567",
+        "correct_album_face:584",
+        "correct_album_photo_category:606",
+        "correct_album_photo_categories:639",
+        "get_album_face_avatar:679",
+        "view_album_media:697",
+        "download_album_media:714",
+        "get_thumbnail_usage:738",
+        "generate_missing_thumbnails:750",
+        "get_album_settings:782",
+        "update_album_settings:794",
+        "get_face_recognition_status:848",
+        "start_face_recognition:860",
+        "pause_face_recognition:880",
+        "stop_face_recognition:894",
+        "clear_face_recognition_data:914"
+      ],
+      "routes": [
+        {
+          "path": "/api/album/list",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/list",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "list_album_media",
+          "line": 164,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/category/counts",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/category/counts",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "get_album_category_counts",
+          "line": 218,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/axis",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/axis",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "get_album_axis",
+          "line": 234,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/user-categories",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/user-categories",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "list_album_user_categories",
+          "line": 294,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/user-categories",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/user-categories",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "create_album_user_category",
+          "line": 310,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/user-categories/<int:category_id>",
+          "methods": [
+            "PUT"
+          ],
+          "rule": "/user-categories/<int:category_id>",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "rename_album_user_category",
+          "line": 333,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/user-categories/<int:category_id>",
+          "methods": [
+            "DELETE"
+          ],
+          "rule": "/user-categories/<int:category_id>",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "delete_album_user_category",
+          "line": 358,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/user-category/assign",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/user-category/assign",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "assign_album_user_category",
+          "line": 383,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/favorite",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/favorite",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "toggle_album_favorite",
+          "line": 425,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/people",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/people",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "list_album_people",
+          "line": 461,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/people/<int:person_id>",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/people/<int:person_id>",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "get_album_person",
+          "line": 486,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/people/rename",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/people/rename",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "rename_album_person",
+          "line": 502,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/people/batch-rename",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/people/batch-rename",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "batch_rename_album_people",
+          "line": 530,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/face/file",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/face/file",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "get_album_face_file",
+          "line": 567,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/face/correct",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/face/correct",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "correct_album_face",
+          "line": 584,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/category/correct",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/category/correct",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "correct_album_photo_category",
+          "line": 606,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/category/correct-batch",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/category/correct-batch",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "correct_album_photo_categories",
+          "line": 639,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/face/avatar",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/face/avatar",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "get_album_face_avatar",
+          "line": 679,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/media",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/media",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "view_album_media",
+          "line": 697,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/download",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/download",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "download_album_media",
+          "line": 714,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/thumbnail/usage",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/thumbnail/usage",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "get_thumbnail_usage",
+          "line": 738,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/thumbnail/generate",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/thumbnail/generate",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "generate_missing_thumbnails",
+          "line": 750,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/settings",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/settings",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "get_album_settings",
+          "line": 782,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/settings",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/settings",
+          "blueprint": "album_bp",
+          "auth_decorator": true,
+          "handler": "update_album_settings",
+          "line": 794,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/face/status",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/face/status",
+          "blueprint": "album_bp",
+          "auth_decorator": false,
+          "handler": "get_face_recognition_status",
+          "line": 848,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/face/start",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/face/start",
+          "blueprint": "album_bp",
+          "auth_decorator": false,
+          "handler": "start_face_recognition",
+          "line": 860,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/face/pause",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/face/pause",
+          "blueprint": "album_bp",
+          "auth_decorator": false,
+          "handler": "pause_face_recognition",
+          "line": 880,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/face/stop",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/face/stop",
+          "blueprint": "album_bp",
+          "auth_decorator": false,
+          "handler": "stop_face_recognition",
+          "line": 894,
+          "file": "backend/album/album_routes.py"
+        },
+        {
+          "path": "/api/album/face/clear",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/face/clear",
+          "blueprint": "album_bp",
+          "auth_decorator": false,
+          "handler": "clear_face_recognition_data",
+          "line": 914,
+          "file": "backend/album/album_routes.py"
+        }
+      ],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/album/album_service.py",
+      "module": "backend/album",
+      "role": "service",
+      "lines": 340,
+      "symbols": [
+        "AlbumService:27"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/album/album_user_category_service.py",
+      "module": "backend/album",
+      "role": "service",
+      "lines": 173,
+      "symbols": [
+        "AlbumUserCategoryService:18"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/album/face_candidate_filter.py",
+      "module": "backend/album",
+      "role": "service",
+      "lines": 277,
+      "symbols": [
+        "ObjectDetection:12",
+        "FaceCandidateFilter:19"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/album/face_embedding_utils.py",
+      "module": "backend/album",
+      "role": "util",
+      "lines": 71,
+      "symbols": [
+        "FaceEmbeddingUtils:9"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/album/face_engine.py",
+      "module": "backend/album",
+      "role": "service",
+      "lines": 340,
+      "symbols": [
+        "_FaceCandidate:29",
+        "FaceRecognitionEngine:37"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/album/face_people_service.py",
+      "module": "backend/album",
+      "role": "service",
+      "lines": 527,
+      "symbols": [
+        "FacePeopleService:38"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/album/face_pipeline.py",
+      "module": "backend/album",
+      "role": "service",
+      "lines": 22,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/album/face_service.py",
+      "module": "backend/album",
+      "role": "service",
+      "lines": 474,
+      "symbols": [
+        "FaceService:22"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/auth/auth_manager.py",
+      "module": "backend/auth",
+      "role": "manager",
+      "lines": 199,
+      "symbols": [
+        "LoginAttemptInfo:14",
+        "AuthManager:22"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/auth/auth_middleware.py",
+      "module": "backend/auth",
+      "role": "service",
+      "lines": 67,
+      "symbols": [
+        "get_request_token:13",
+        "token_required:29",
+        "admin_required:54"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/auth/auth_routes.py",
+      "module": "backend/auth",
+      "role": "route",
+      "lines": 77,
+      "symbols": [
+        "login:14",
+        "logout:61"
+      ],
+      "routes": [
+        {
+          "path": "/api/login",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/login",
+          "blueprint": "auth_bp",
+          "auth_decorator": false,
+          "handler": "login",
+          "line": 14,
+          "file": "backend/auth/auth_routes.py"
+        },
+        {
+          "path": "/api/logout",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/logout",
+          "blueprint": "auth_bp",
+          "auth_decorator": true,
+          "handler": "logout",
+          "line": 61,
+          "file": "backend/auth/auth_routes.py"
+        }
+      ],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/common/base_async_service.py",
+      "module": "backend/common",
+      "role": "service",
+      "lines": 153,
+      "symbols": [
+        "BaseAsyncService:12"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/common/file_type_enum.py",
+      "module": "backend/common",
+      "role": "shared",
+      "lines": 9,
+      "symbols": [
+        "FileType:3"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/common/filename_sort_utils.py",
+      "module": "backend/common",
+      "role": "util",
+      "lines": 29,
+      "symbols": [
+        "FilenameSortUtils:6"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/common/global_error_handler.py",
+      "module": "backend/common",
+      "role": "shared",
+      "lines": 421,
+      "symbols": [
+        "_ErrorSignatureState:20",
+        "GlobalErrorCapture:26"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/common/heartbeat_service.py",
+      "module": "backend/common",
+      "role": "service",
+      "lines": 112,
+      "symbols": [
+        "HeartbeatService:10"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/common/i18n_utils.py",
+      "module": "backend/common",
+      "role": "i18n",
+      "lines": 104,
+      "symbols": [
+        "I18nUtils:4",
+        "t:95"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/common/log_utils.py",
+      "module": "backend/common",
+      "role": "util",
+      "lines": 143,
+      "symbols": [
+        "_TimezoneFormatter:13",
+        "LogUtils:29"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/common/password_utils.py",
+      "module": "backend/common",
+      "role": "util",
+      "lines": 56,
+      "symbols": [
+        "is_hashed:17",
+        "hash_password:26",
+        "verify_password:37"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/common/progress_manager.py",
+      "module": "backend/common",
+      "role": "manager",
+      "lines": 133,
+      "symbols": [
+        "ProgressStatus:6",
+        "ProgressInfo:18",
+        "ProgressManager:31"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/common/repo_context.py",
+      "module": "backend/common",
+      "role": "shared",
+      "lines": 25,
+      "symbols": [
+        "set_current_repo_id:10",
+        "get_current_repo_id:19"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/common/response.py",
+      "module": "backend/common",
+      "role": "shared",
+      "lines": 50,
+      "symbols": [
+        "success_response:9",
+        "error_response:33"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/common/similarity_type.py",
+      "module": "backend/common",
+      "role": "shared",
+      "lines": 8,
+      "symbols": [
+        "SimilarityType:1"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/common/thread_pool.py",
+      "module": "backend/common",
+      "role": "shared",
+      "lines": 75,
+      "symbols": [
+        "ThreadPoolManager:9"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/common/timezone_utils.py",
+      "module": "backend/common",
+      "role": "util",
+      "lines": 107,
+      "symbols": [
+        "TimezoneUtils:13"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/common/utils.py",
+      "module": "backend/common",
+      "role": "shared",
+      "lines": 202,
+      "symbols": [
+        "Utils:10"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/db_constants.py",
+      "module": "backend/db",
+      "role": "constant",
+      "lines": 310,
+      "symbols": [
+        "DBConstants:1"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/db_manager.py",
+      "module": "backend/db",
+      "role": "manager",
+      "lines": 1257,
+      "symbols": [
+        "DBManager:12"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/db_operations.py",
+      "module": "backend/db",
+      "role": "service",
+      "lines": 837,
+      "symbols": [
+        "DBOperations:31"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/file_index_lifecycle_adapter.py",
+      "module": "backend/db",
+      "role": "service",
+      "lines": 46,
+      "symbols": [
+        "FileIndexLifecycleAdapter:9"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/file_index_lifecycle_manager.py",
+      "module": "backend/db",
+      "role": "manager",
+      "lines": 483,
+      "symbols": [
+        "_FileIndexAdapter:20",
+        "_DuplicateIndexAdapter:71",
+        "_FaceIndexAdapter:119",
+        "_PhotoCategoryOverrideAdapter:166",
+        "_AlbumUserCategoryAdapter:212",
+        "_AlbumFavoriteAdapter:258",
+        "FileIndexLifecycleManager:315"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/processor/album_favorite_processor.py",
+      "module": "backend/db",
+      "role": "processor",
+      "lines": 143,
+      "symbols": [
+        "AlbumFavoriteProcessor:11"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/processor/album_user_category_processor.py",
+      "module": "backend/db",
+      "role": "processor",
+      "lines": 273,
+      "symbols": [
+        "AlbumUserCategoryProcessor:16"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/processor/already_entered_file_processor.py",
+      "module": "backend/db",
+      "role": "processor",
+      "lines": 110,
+      "symbols": [
+        "AlreadyEnteredFileProcessor:10"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/processor/base_db_processor.py",
+      "module": "backend/db",
+      "role": "processor",
+      "lines": 153,
+      "symbols": [
+        "T:11",
+        "BaseDBProcessor:13"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/processor/batch_check_processor.py",
+      "module": "backend/db",
+      "role": "processor",
+      "lines": 108,
+      "symbols": [
+        "BatchCheckProcessor:9"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/processor/duplicate_group_processor.py",
+      "module": "backend/db",
+      "role": "processor",
+      "lines": 582,
+      "symbols": [
+        "DuplicateGroupProcessor:18"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/processor/duplicate_ignore_processor.py",
+      "module": "backend/db",
+      "role": "processor",
+      "lines": 75,
+      "symbols": [
+        "DuplicateIgnoreProcessor:8"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/processor/face_data_processor.py",
+      "module": "backend/db",
+      "role": "processor",
+      "lines": 668,
+      "symbols": [
+        "FaceDataProcessor:24"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/processor/face_people_processor.py",
+      "module": "backend/db",
+      "role": "processor",
+      "lines": 716,
+      "symbols": [
+        "FacePeopleProcessor:18"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/processor/file_index_processor.py",
+      "module": "backend/db",
+      "role": "processor",
+      "lines": 1298,
+      "symbols": [
+        "FileIndexProcessor:20"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/processor/file_repo_detail_processor.py",
+      "module": "backend/db",
+      "role": "processor",
+      "lines": 64,
+      "symbols": [
+        "FileRepoDetailProcessor:8"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/processor/history_file_index_processor.py",
+      "module": "backend/db",
+      "role": "processor",
+      "lines": 105,
+      "symbols": [
+        "HistoryFileIndexProcessor:9"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/processor/image_feature_processor.py",
+      "module": "backend/db",
+      "role": "processor",
+      "lines": 88,
+      "symbols": [
+        "ImageFeatureProcessor:8"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/processor/organize_record_processor.py",
+      "module": "backend/db",
+      "role": "processor",
+      "lines": 106,
+      "symbols": [
+        "OrganizeRecordProcessor:8"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/processor/organize_setting_processor.py",
+      "module": "backend/db",
+      "role": "processor",
+      "lines": 69,
+      "symbols": [
+        "OrganizeSettingProcessor:8"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/processor/pending_entry_file_processor.py",
+      "module": "backend/db",
+      "role": "processor",
+      "lines": 134,
+      "symbols": [
+        "PendingEntryFileProcessor:10"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/processor/video_feature_processor.py",
+      "module": "backend/db",
+      "role": "processor",
+      "lines": 58,
+      "symbols": [
+        "VideoFeatureProcessor:8"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/processor_manager.py",
+      "module": "backend/db",
+      "role": "manager",
+      "lines": 67,
+      "symbols": [
+        "ProcessorManager:19"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/db/search_query_helper.py",
+      "module": "backend/db",
+      "role": "helper",
+      "lines": 21,
+      "symbols": [
+        "SearchQueryHelper:6"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_name_repository/already_entered_file_service.py",
+      "module": "backend/file_name_repository",
+      "role": "service",
+      "lines": 52,
+      "symbols": [
+        "AlreadyEnteredFileService:8"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_name_repository/batch_check_service.py",
+      "module": "backend/file_name_repository",
+      "role": "service",
+      "lines": 152,
+      "symbols": [
+        "BatchCheckService:12"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_name_repository/file_name_repository_routes.py",
+      "module": "backend/file_name_repository",
+      "role": "route",
+      "lines": 214,
+      "symbols": [
+        "_get_current_user:18",
+        "list_already_entered_files:31",
+        "add_already_entered_files:47",
+        "batch_delete_already_entered_files:65",
+        "clear_already_entered_repository:84",
+        "list_pending_entry_files:99",
+        "add_pending_entry_files:115",
+        "batch_delete_pending_entry_files:133",
+        "clear_pending_entry_repository:152",
+        "check_batch_files:167",
+        "get_batch_check_status:185",
+        "get_batch_check_results:194",
+        "clear_batch_check_task:207"
+      ],
+      "routes": [
+        {
+          "path": "/api/file_name_repository/already_entered/list",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/already_entered/list",
+          "blueprint": "file_name_repo_bp",
+          "auth_decorator": true,
+          "handler": "list_already_entered_files",
+          "line": 31,
+          "file": "backend/file_name_repository/file_name_repository_routes.py"
+        },
+        {
+          "path": "/api/file_name_repository/already_entered/add",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/already_entered/add",
+          "blueprint": "file_name_repo_bp",
+          "auth_decorator": true,
+          "handler": "add_already_entered_files",
+          "line": 47,
+          "file": "backend/file_name_repository/file_name_repository_routes.py"
+        },
+        {
+          "path": "/api/file_name_repository/already_entered/batch_delete",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/already_entered/batch_delete",
+          "blueprint": "file_name_repo_bp",
+          "auth_decorator": true,
+          "handler": "batch_delete_already_entered_files",
+          "line": 65,
+          "file": "backend/file_name_repository/file_name_repository_routes.py"
+        },
+        {
+          "path": "/api/file_name_repository/already_entered/clear",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/already_entered/clear",
+          "blueprint": "file_name_repo_bp",
+          "auth_decorator": true,
+          "handler": "clear_already_entered_repository",
+          "line": 84,
+          "file": "backend/file_name_repository/file_name_repository_routes.py"
+        },
+        {
+          "path": "/api/file_name_repository/pending_entry/list",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/pending_entry/list",
+          "blueprint": "file_name_repo_bp",
+          "auth_decorator": true,
+          "handler": "list_pending_entry_files",
+          "line": 99,
+          "file": "backend/file_name_repository/file_name_repository_routes.py"
+        },
+        {
+          "path": "/api/file_name_repository/pending_entry/add",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/pending_entry/add",
+          "blueprint": "file_name_repo_bp",
+          "auth_decorator": true,
+          "handler": "add_pending_entry_files",
+          "line": 115,
+          "file": "backend/file_name_repository/file_name_repository_routes.py"
+        },
+        {
+          "path": "/api/file_name_repository/pending_entry/batch_delete",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/pending_entry/batch_delete",
+          "blueprint": "file_name_repo_bp",
+          "auth_decorator": true,
+          "handler": "batch_delete_pending_entry_files",
+          "line": 133,
+          "file": "backend/file_name_repository/file_name_repository_routes.py"
+        },
+        {
+          "path": "/api/file_name_repository/pending_entry/clear",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/pending_entry/clear",
+          "blueprint": "file_name_repo_bp",
+          "auth_decorator": true,
+          "handler": "clear_pending_entry_repository",
+          "line": 152,
+          "file": "backend/file_name_repository/file_name_repository_routes.py"
+        },
+        {
+          "path": "/api/file_name_repository/pending_entry/check_batch",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/pending_entry/check_batch",
+          "blueprint": "file_name_repo_bp",
+          "auth_decorator": true,
+          "handler": "check_batch_files",
+          "line": 167,
+          "file": "backend/file_name_repository/file_name_repository_routes.py"
+        },
+        {
+          "path": "/api/file_name_repository/pending_entry/check_status",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/pending_entry/check_status",
+          "blueprint": "file_name_repo_bp",
+          "auth_decorator": true,
+          "handler": "get_batch_check_status",
+          "line": 185,
+          "file": "backend/file_name_repository/file_name_repository_routes.py"
+        },
+        {
+          "path": "/api/file_name_repository/pending_entry/check_results",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/pending_entry/check_results",
+          "blueprint": "file_name_repo_bp",
+          "auth_decorator": true,
+          "handler": "get_batch_check_results",
+          "line": 194,
+          "file": "backend/file_name_repository/file_name_repository_routes.py"
+        },
+        {
+          "path": "/api/file_name_repository/pending_entry/check_clear",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/pending_entry/check_clear",
+          "blueprint": "file_name_repo_bp",
+          "auth_decorator": true,
+          "handler": "clear_batch_check_task",
+          "line": 207,
+          "file": "backend/file_name_repository/file_name_repository_routes.py"
+        }
+      ],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_name_repository/pending_entry_file_service.py",
+      "module": "backend/file_name_repository",
+      "role": "service",
+      "lines": 91,
+      "symbols": [
+        "PendingEntryFileService:11"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_repository/auto_scan_service.py",
+      "module": "backend/file_repository",
+      "role": "service",
+      "lines": 129,
+      "symbols": [
+        "AutoScanService:14"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_repository/base_file_service.py",
+      "module": "backend/file_repository",
+      "role": "service",
+      "lines": 27,
+      "symbols": [
+        "BaseFileService:8"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_repository/duplicate_check/checker/base_checker.py",
+      "module": "backend/file_repository",
+      "role": "service",
+      "lines": 43,
+      "symbols": [
+        "BaseDuplicateChecker:8"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_repository/duplicate_check/checker/image_checker.py",
+      "module": "backend/file_repository",
+      "role": "service",
+      "lines": 247,
+      "symbols": [
+        "ImageData:20",
+        "ImageChecker:33"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_repository/duplicate_check/checker/md5_checker.py",
+      "module": "backend/file_repository",
+      "role": "service",
+      "lines": 64,
+      "symbols": [
+        "MD5Checker:9"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_repository/duplicate_check/checker/video/utils/video_analyzer.py",
+      "module": "backend/file_repository",
+      "role": "service",
+      "lines": 224,
+      "symbols": [
+        "VideoAnalyzer:22"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_repository/duplicate_check/checker/video/utils/video_comparison_util.py",
+      "module": "backend/file_repository",
+      "role": "service",
+      "lines": 93,
+      "symbols": [
+        "VideoComparisonUtil:19"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_repository/duplicate_check/checker/video/utils/video_similarity_Tree.py",
+      "module": "backend/file_repository",
+      "role": "service",
+      "lines": 218,
+      "symbols": [
+        "VideoSimilarityNode:20",
+        "VideoSimilarityTree:33"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_repository/duplicate_check/checker/video/video_checker.py",
+      "module": "backend/file_repository",
+      "role": "service",
+      "lines": 99,
+      "symbols": [
+        "VideoChecker:15"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_repository/duplicate_check/duplicate_check_helper.py",
+      "module": "backend/file_repository",
+      "role": "helper",
+      "lines": 79,
+      "symbols": [
+        "DuplicateCheckHelper:12"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_repository/duplicate_check/duplicate_service.py",
+      "module": "backend/file_repository",
+      "role": "service",
+      "lines": 340,
+      "symbols": [
+        "DuplicateService:16"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_repository/file_info_service.py",
+      "module": "backend/file_repository",
+      "role": "service",
+      "lines": 221,
+      "symbols": [
+        "FileInfoService:17"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_repository/file_lifecycle_service.py",
+      "module": "backend/file_repository",
+      "role": "service",
+      "lines": 155,
+      "symbols": [
+        "FileLifecycleService:16"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_repository/file_repository_routes.py",
+      "module": "backend/file_repository",
+      "role": "route",
+      "lines": 593,
+      "symbols": [
+        "_get_current_user:34",
+        "_get_current_user_id:43",
+        "_apply_display_timezone:53",
+        "start_scan:68",
+        "start_metadata_refresh:96",
+        "stop_scan:116",
+        "clear_repository:127",
+        "clear_history_repository:143",
+        "clear_recycle_bin:156",
+        "get_clear_recycle_bin_progress:178",
+        "clear_video_features:185",
+        "get_scan_progress:195",
+        "list_files:202",
+        "list_recycle_bin_files:234",
+        "move_to_recycle_bin:257",
+        "restore_from_recycle_bin:288",
+        "start_duplicate_check:305",
+        "stop_duplicate_check:319",
+        "get_duplicate_progress:327",
+        "list_duplicate_results:334",
+        "get_latest_duplicate_check_time:348",
+        "ignore_duplicate_files:362",
+        "clear_duplicate_ignore_list:379",
+        "start_thumbnail_generation:393",
+        "stop_thumbnail_generation:406",
+        "get_thumbnail_queue_count:414",
+        "clear_thumbnails:426",
+        "start_thumbnail_sync:447",
+        "stop_thumbnail_sync:460",
+        "get_thumbnail_sync_progress:471",
+        "view_thumbnail:481",
+        "ensure_thumbnail:517",
+        "stream_video:540",
+        "get_repo_detail:567",
+        "calculate_repo_detail:584"
+      ],
+      "routes": [
+        {
+          "path": "/api/file_repository/scan",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/scan",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "start_scan",
+          "line": 68,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/metadata-refresh",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/metadata-refresh",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "start_metadata_refresh",
+          "line": 96,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/stop",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/stop",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "stop_scan",
+          "line": 116,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/clear",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/clear",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "clear_repository",
+          "line": 127,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/clear_history",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/clear_history",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "clear_history_repository",
+          "line": 143,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/clear_recycle_bin",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/clear_recycle_bin",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "clear_recycle_bin",
+          "line": 156,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/clear_recycle_bin/progress",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/clear_recycle_bin/progress",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "get_clear_recycle_bin_progress",
+          "line": 178,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/clear_video_features",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/clear_video_features",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "clear_video_features",
+          "line": 185,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/progress",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/progress",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "get_scan_progress",
+          "line": 195,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/list",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/list",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "list_files",
+          "line": 202,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/recycle_bin/list",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/recycle_bin/list",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "list_recycle_bin_files",
+          "line": 234,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/move_to_recycle_bin",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/move_to_recycle_bin",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "move_to_recycle_bin",
+          "line": 257,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/restore_from_recycle_bin",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/restore_from_recycle_bin",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "restore_from_recycle_bin",
+          "line": 288,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/duplicate/check",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/duplicate/check",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "start_duplicate_check",
+          "line": 305,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/duplicate/stop",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/duplicate/stop",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "stop_duplicate_check",
+          "line": 319,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/duplicate/progress",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/duplicate/progress",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "get_duplicate_progress",
+          "line": 327,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/duplicate/list",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/duplicate/list",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "list_duplicate_results",
+          "line": 334,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/duplicate/latest_check_time",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/duplicate/latest_check_time",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "get_latest_duplicate_check_time",
+          "line": 348,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/duplicate/ignore",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/duplicate/ignore",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "ignore_duplicate_files",
+          "line": 362,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/duplicate/clear_ignore_list",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/duplicate/clear_ignore_list",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "clear_duplicate_ignore_list",
+          "line": 379,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/thumbnail/start",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/thumbnail/start",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "start_thumbnail_generation",
+          "line": 393,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/thumbnail/stop",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/thumbnail/stop",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "stop_thumbnail_generation",
+          "line": 406,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/thumbnail/queue_count",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/thumbnail/queue_count",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "get_thumbnail_queue_count",
+          "line": 414,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/thumbnail/clear",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/thumbnail/clear",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "clear_thumbnails",
+          "line": 426,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/thumbnail/sync/start",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/thumbnail/sync/start",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "start_thumbnail_sync",
+          "line": 447,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/thumbnail/sync/stop",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/thumbnail/sync/stop",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "stop_thumbnail_sync",
+          "line": 460,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/thumbnail/sync/progress",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/thumbnail/sync/progress",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "get_thumbnail_sync_progress",
+          "line": 471,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/thumbnail/view",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/thumbnail/view",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "view_thumbnail",
+          "line": 481,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/thumbnail/ensure",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/thumbnail/ensure",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "ensure_thumbnail",
+          "line": 517,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/video/stream",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/video/stream",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "stream_video",
+          "line": 540,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/detail",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/detail",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "get_repo_detail",
+          "line": 567,
+          "file": "backend/file_repository/file_repository_routes.py"
+        },
+        {
+          "path": "/api/file_repository/detail/calculate",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/detail/calculate",
+          "blueprint": "file_repo_bp",
+          "auth_decorator": true,
+          "handler": "calculate_repo_detail",
+          "line": 584,
+          "file": "backend/file_repository/file_repository_routes.py"
+        }
+      ],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_repository/file_service.py",
+      "module": "backend/file_repository",
+      "role": "service",
+      "lines": 160,
+      "symbols": [
+        "FileService:15"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_repository/media_location_service.py",
+      "module": "backend/file_repository",
+      "role": "service",
+      "lines": 208,
+      "symbols": [
+        "MediaLocationService:10"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_repository/media_time_service.py",
+      "module": "backend/file_repository",
+      "role": "service",
+      "lines": 213,
+      "symbols": [
+        "MediaTimeService:12"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_repository/recycle_bin_service.py",
+      "module": "backend/file_repository",
+      "role": "service",
+      "lines": 171,
+      "symbols": [
+        "RecycleBinService:13"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_repository/scan_service.py",
+      "module": "backend/file_repository",
+      "role": "service",
+      "lines": 408,
+      "symbols": [
+        "ScanMode:26",
+        "ScanService:34"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_repository/thumbnail/thumbnail_generator.py",
+      "module": "backend/file_repository",
+      "role": "service",
+      "lines": 438,
+      "symbols": [
+        "ThumbnailTaskProgress:24",
+        "ThumbnailGenerator:36"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_repository/thumbnail/thumbnail_path_utils.py",
+      "module": "backend/file_repository",
+      "role": "util",
+      "lines": 113,
+      "symbols": [
+        "ThumbnailPathUtils:8"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_repository/thumbnail/thumbnail_service.py",
+      "module": "backend/file_repository",
+      "role": "service",
+      "lines": 292,
+      "symbols": [
+        "ThumbnailService:19"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/file_repository/thumbnail/video_thumbnail_worker.py",
+      "module": "backend/file_repository",
+      "role": "service",
+      "lines": 167,
+      "symbols": [
+        "VideoThumbnailWorker:25"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/i18n/en.py",
+      "module": "backend/i18n",
+      "role": "i18n",
+      "lines": 794,
+      "symbols": [
+        "TRANSLATIONS:1"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/i18n/zh.py",
+      "module": "backend/i18n",
+      "role": "i18n",
+      "lines": 794,
+      "symbols": [
+        "TRANSLATIONS:1"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/main.py",
+      "module": "backend",
+      "role": "app-entry",
+      "lines": 322,
+      "symbols": [
+        "prepare_error_context:64",
+        "inject_repo_context:74",
+        "enforce_repo_permissions:130",
+        "_SENSITIVE_LOG_KEYS:165",
+        "_mask_token:168",
+        "_sanitize_log_data:180",
+        "log_request_info:197",
+        "index:221",
+        "bad_request:233",
+        "page_not_found:237",
+        "handle_http_exception:244",
+        "handle_global_exception:263",
+        "start_server:285"
+      ],
+      "routes": [
+        {
+          "path": "/",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/",
+          "blueprint": "app",
+          "auth_decorator": false,
+          "handler": "index",
+          "line": 221,
+          "file": "backend/main.py"
+        }
+      ],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/album_axis_item_result.py",
+      "module": "backend/model",
+      "role": "model",
+      "lines": 16,
+      "symbols": [
+        "AlbumAxisItemResult:5"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/album_axis_result.py",
+      "module": "backend/model",
+      "role": "model",
+      "lines": 17,
+      "symbols": [
+        "AlbumAxisResult:8"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/album_item_result.py",
+      "module": "backend/model",
+      "role": "model",
+      "lines": 24,
+      "symbols": [
+        "AlbumItemResult:6"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/album_settings_result.py",
+      "module": "backend/model",
+      "role": "model",
+      "lines": 16,
+      "symbols": [
+        "AlbumSettingsResult:7"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/album_user_category_result.py",
+      "module": "backend/model",
+      "role": "model",
+      "lines": 41,
+      "symbols": [
+        "AlbumUserCategoryResult:6",
+        "AlbumUserCategoryListResult:16",
+        "AlbumUserCategoryAssignResult:24",
+        "AlbumFavoriteResult:36"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/batch_check_result.py",
+      "module": "backend/model",
+      "role": "model",
+      "lines": 18,
+      "symbols": [
+        "BatchCheckItemResult:5",
+        "BatchCheckResult:14"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/cursor_pagination_result.py",
+      "module": "backend/model",
+      "role": "model",
+      "lines": 22,
+      "symbols": [
+        "T:4",
+        "CursorPaginationResult:8"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/db/album_axis_item_db_model.py",
+      "module": "backend/model",
+      "role": "service",
+      "lines": 16,
+      "symbols": [
+        "AlbumAxisItemDBModel:5"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/db/album_user_category_db_model.py",
+      "module": "backend/model",
+      "role": "service",
+      "lines": 13,
+      "symbols": [
+        "AlbumUserCategoryDBModel:6"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/db/already_entered_file_db_model.py",
+      "module": "backend/model",
+      "role": "service",
+      "lines": 12,
+      "symbols": [
+        "AlreadyEnteredFileDBModel:6"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/db/batch_check_db_model.py",
+      "module": "backend/model",
+      "role": "service",
+      "lines": 11,
+      "symbols": [
+        "BatchCheckDBModel:4"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/db/duplicate_group_db_model.py",
+      "module": "backend/model",
+      "role": "service",
+      "lines": 38,
+      "symbols": [
+        "DuplicateFileDBModel:8",
+        "DuplicateGroupDBModel:26"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/db/face_embedding_db_model.py",
+      "module": "backend/model",
+      "role": "service",
+      "lines": 30,
+      "symbols": [
+        "FaceEmbeddingDBModel:6"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/db/face_file_index_state_db_model.py",
+      "module": "backend/model",
+      "role": "service",
+      "lines": 23,
+      "symbols": [
+        "FaceFileIndexStateDBModel:6"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/db/face_person_assignment_db_model.py",
+      "module": "backend/model",
+      "role": "service",
+      "lines": 15,
+      "symbols": [
+        "FacePersonAssignmentDBModel:6"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/db/face_person_db_model.py",
+      "module": "backend/model",
+      "role": "service",
+      "lines": 28,
+      "symbols": [
+        "FacePersonDBModel:6"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/db/face_queue_item_db_model.py",
+      "module": "backend/model",
+      "role": "service",
+      "lines": 13,
+      "symbols": [
+        "FaceQueueItemDBModel:6"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/db/file_index_db_model.py",
+      "module": "backend/model",
+      "role": "service",
+      "lines": 24,
+      "symbols": [
+        "FileIndexDBModel:5"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/db/file_repo_detail_db_model.py",
+      "module": "backend/model",
+      "role": "service",
+      "lines": 12,
+      "symbols": [
+        "FileRepoDetailDBModel:5"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/db/history_file_index_db_model.py",
+      "module": "backend/model",
+      "role": "service",
+      "lines": 19,
+      "symbols": [
+        "HistoryFileIndexDBModule:6"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/db/image_feature_db_model.py",
+      "module": "backend/model",
+      "role": "service",
+      "lines": 12,
+      "symbols": [
+        "ImageFeatureDBModel:6"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/db/organize_record_db_model.py",
+      "module": "backend/model",
+      "role": "service",
+      "lines": 16,
+      "symbols": [
+        "OrganizeRecordDBModel:6"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/db/organize_setting_db_model.py",
+      "module": "backend/model",
+      "role": "service",
+      "lines": 20,
+      "symbols": [
+        "OrganizeSettingDBModel:6"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/db/pending_entry_file_db_model.py",
+      "module": "backend/model",
+      "role": "service",
+      "lines": 12,
+      "symbols": [
+        "PendingEntryFileDBModel:6"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/db/photo_category_override_db_model.py",
+      "module": "backend/model",
+      "role": "service",
+      "lines": 12,
+      "symbols": [
+        "PhotoCategoryOverrideDBModel:6"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/db/user_db_model.py",
+      "module": "backend/model",
+      "role": "service",
+      "lines": 16,
+      "symbols": [
+        "UserDBModel:6"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/db/user_repository_permission_db_model.py",
+      "module": "backend/model",
+      "role": "service",
+      "lines": 12,
+      "symbols": [
+        "UserRepositoryPermissionDBModel:5"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/db/video_feature_db_model.py",
+      "module": "backend/model",
+      "role": "service",
+      "lines": 13,
+      "symbols": [
+        "VideoFeatureDBModel:6"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/duplicate_group_result.py",
+      "module": "backend/model",
+      "role": "model",
+      "lines": 27,
+      "symbols": [
+        "DuplicateFileResult:9",
+        "DuplicateGroupResult:19"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/face_index_result.py",
+      "module": "backend/model",
+      "role": "model",
+      "lines": 51,
+      "symbols": [
+        "FaceIndexSummaryResult:5",
+        "FaceTaskStatusResult:21"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/face_people_cluster_info.py",
+      "module": "backend/model",
+      "role": "model",
+      "lines": 10,
+      "symbols": [
+        "FacePeopleClusterInfo:5"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/face_person_result.py",
+      "module": "backend/model",
+      "role": "model",
+      "lines": 89,
+      "symbols": [
+        "FacePeoplePageResult:6",
+        "FacePersonResult:20",
+        "FacePeopleBatchRenameResult:42",
+        "FacePersonCorrectionResult:52",
+        "FaceFileResult:63",
+        "FaceFileFaceResult:76"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/face_recognition_info.py",
+      "module": "backend/model",
+      "role": "model",
+      "lines": 30,
+      "symbols": [
+        "FaceRecognitionInfo:8",
+        "FaceCopyInfo:21"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/file_lifecycle_result.py",
+      "module": "backend/model",
+      "role": "model",
+      "lines": 22,
+      "symbols": [
+        "FileIndexChangeResult:6",
+        "FileLifecycleResult:16"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/file_move_info.py",
+      "module": "backend/model",
+      "role": "model",
+      "lines": 11,
+      "symbols": [
+        "FileMoveInfo:5"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/pagination_result.py",
+      "module": "backend/model",
+      "role": "model",
+      "lines": 23,
+      "symbols": [
+        "T:4",
+        "PaginationResult:7"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/photo_category_batch_correction_result.py",
+      "module": "backend/model",
+      "role": "model",
+      "lines": 13,
+      "symbols": [
+        "PhotoCategoryBatchCorrectionResult:6"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/photo_category_correction_result.py",
+      "module": "backend/model",
+      "role": "model",
+      "lines": 11,
+      "symbols": [
+        "PhotoCategoryCorrectionResult:6"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/photo_category_counts_result.py",
+      "module": "backend/model",
+      "role": "model",
+      "lines": 14,
+      "symbols": [
+        "PhotoCategoryCountsResult:5"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/thumbnail_dispatch_result.py",
+      "module": "backend/model",
+      "role": "model",
+      "lines": 11,
+      "symbols": [
+        "ThumbnailDispatchResult:5"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/thumbnail_result.py",
+      "module": "backend/model",
+      "role": "model",
+      "lines": 16,
+      "symbols": [
+        "ThumbnailResult:6"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/thumbnail_usage_result.py",
+      "module": "backend/model",
+      "role": "model",
+      "lines": 11,
+      "symbols": [
+        "ThumbnailUsageResult:5"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/model/video_file_info_result.py",
+      "module": "backend/model",
+      "role": "model",
+      "lines": 22,
+      "symbols": [
+        "VideoFileInfoResult:9"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/organize/organize_models.py",
+      "module": "backend/organize",
+      "role": "model",
+      "lines": 139,
+      "symbols": [
+        "OrganizeSettingResult:6",
+        "OrganizePendingFileInfo:29",
+        "OrganizeTaskStartResult:47",
+        "OrganizePendingResult:61",
+        "OrganizeSaveResult:79",
+        "OrganizeTaskRemoveResult:95",
+        "OrganizeRecordResult:107",
+        "OrganizeRecordPageResult:127"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/organize/organize_record_service.py",
+      "module": "backend/organize",
+      "role": "service",
+      "lines": 97,
+      "symbols": [
+        "OrganizeRecordService:13"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/organize/organize_routes.py",
+      "module": "backend/organize",
+      "role": "route",
+      "lines": 278,
+      "symbols": [
+        "get_organize_setting:23",
+        "update_organize_setting:39",
+        "start_organize_task:94",
+        "get_organize_pending:113",
+        "preview_organize_file:136",
+        "save_organize_file:152",
+        "skip_organize_file:179",
+        "recycle_organize_file:203",
+        "get_organize_records:228",
+        "export_organize_records:255"
+      ],
+      "routes": [
+        {
+          "path": "/api/organize/setting/get",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/setting/get",
+          "blueprint": "organize_bp",
+          "auth_decorator": true,
+          "handler": "get_organize_setting",
+          "line": 23,
+          "file": "backend/organize/organize_routes.py"
+        },
+        {
+          "path": "/api/organize/setting/update",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/setting/update",
+          "blueprint": "organize_bp",
+          "auth_decorator": true,
+          "handler": "update_organize_setting",
+          "line": 39,
+          "file": "backend/organize/organize_routes.py"
+        },
+        {
+          "path": "/api/organize/task/start",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/task/start",
+          "blueprint": "organize_bp",
+          "auth_decorator": true,
+          "handler": "start_organize_task",
+          "line": 94,
+          "file": "backend/organize/organize_routes.py"
+        },
+        {
+          "path": "/api/organize/task/pending",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/task/pending",
+          "blueprint": "organize_bp",
+          "auth_decorator": true,
+          "handler": "get_organize_pending",
+          "line": 113,
+          "file": "backend/organize/organize_routes.py"
+        },
+        {
+          "path": "/api/organize/task/preview",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/task/preview",
+          "blueprint": "organize_bp",
+          "auth_decorator": true,
+          "handler": "preview_organize_file",
+          "line": 136,
+          "file": "backend/organize/organize_routes.py"
+        },
+        {
+          "path": "/api/organize/task/save",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/task/save",
+          "blueprint": "organize_bp",
+          "auth_decorator": true,
+          "handler": "save_organize_file",
+          "line": 152,
+          "file": "backend/organize/organize_routes.py"
+        },
+        {
+          "path": "/api/organize/task/skip",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/task/skip",
+          "blueprint": "organize_bp",
+          "auth_decorator": true,
+          "handler": "skip_organize_file",
+          "line": 179,
+          "file": "backend/organize/organize_routes.py"
+        },
+        {
+          "path": "/api/organize/task/recycle",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/task/recycle",
+          "blueprint": "organize_bp",
+          "auth_decorator": true,
+          "handler": "recycle_organize_file",
+          "line": 203,
+          "file": "backend/organize/organize_routes.py"
+        },
+        {
+          "path": "/api/organize/records/list",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/records/list",
+          "blueprint": "organize_bp",
+          "auth_decorator": true,
+          "handler": "get_organize_records",
+          "line": 228,
+          "file": "backend/organize/organize_routes.py"
+        },
+        {
+          "path": "/api/organize/records/export",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/records/export",
+          "blueprint": "organize_bp",
+          "auth_decorator": true,
+          "handler": "export_organize_records",
+          "line": 255,
+          "file": "backend/organize/organize_routes.py"
+        }
+      ],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/organize/organize_service.py",
+      "module": "backend/organize",
+      "role": "service",
+      "lines": 199,
+      "symbols": [
+        "OrganizeService:20"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/organize/organize_task_service.py",
+      "module": "backend/organize",
+      "role": "service",
+      "lines": 420,
+      "symbols": [
+        "OrganizeTaskSession:31",
+        "OrganizeTaskService:52"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/organize/rename_script.py",
+      "module": "backend/organize",
+      "role": "service",
+      "lines": 211,
+      "symbols": [
+        "get_default_script_path:31",
+        "ensure_default_script:41",
+        "resolve_script_path:60",
+        "validate_rename_script:70",
+        "rename_file_names:90",
+        "_run_worker:109",
+        "_raise_for_worker_error:142",
+        "_worker_main:165"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/repository/repository_db_model.py",
+      "module": "backend/repository",
+      "role": "service",
+      "lines": 20,
+      "symbols": [
+        "RepositoryDBModel:6"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/repository/repository_result.py",
+      "module": "backend/repository",
+      "role": "service",
+      "lines": 18,
+      "symbols": [
+        "RepositoryResult:6"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/repository/repository_routes.py",
+      "module": "backend/repository",
+      "role": "route",
+      "lines": 129,
+      "symbols": [
+        "list_repos:22",
+        "create_repo:34",
+        "rename_repo:52",
+        "delete_repo:81",
+        "get_config:98",
+        "update_config:115"
+      ],
+      "routes": [
+        {
+          "path": "/api/repository/list",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/list",
+          "blueprint": "repository_bp",
+          "auth_decorator": true,
+          "handler": "list_repos",
+          "line": 22,
+          "file": "backend/repository/repository_routes.py"
+        },
+        {
+          "path": "/api/repository/create",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/create",
+          "blueprint": "repository_bp",
+          "auth_decorator": false,
+          "handler": "create_repo",
+          "line": 34,
+          "file": "backend/repository/repository_routes.py"
+        },
+        {
+          "path": "/api/repository/rename",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/rename",
+          "blueprint": "repository_bp",
+          "auth_decorator": true,
+          "handler": "rename_repo",
+          "line": 52,
+          "file": "backend/repository/repository_routes.py"
+        },
+        {
+          "path": "/api/repository/delete",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/delete",
+          "blueprint": "repository_bp",
+          "auth_decorator": false,
+          "handler": "delete_repo",
+          "line": 81,
+          "file": "backend/repository/repository_routes.py"
+        },
+        {
+          "path": "/api/repository/config",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/config",
+          "blueprint": "repository_bp",
+          "auth_decorator": true,
+          "handler": "get_config",
+          "line": 98,
+          "file": "backend/repository/repository_routes.py"
+        },
+        {
+          "path": "/api/repository/config/update",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/config/update",
+          "blueprint": "repository_bp",
+          "auth_decorator": true,
+          "handler": "update_config",
+          "line": 115,
+          "file": "backend/repository/repository_routes.py"
+        }
+      ],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/repository/repository_service.py",
+      "module": "backend/repository",
+      "role": "service",
+      "lines": 479,
+      "symbols": [
+        "RepositoryService:20"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/setting/setting_models.py",
+      "module": "backend/setting",
+      "role": "model",
+      "lines": 97,
+      "symbols": [
+        "UserData:13",
+        "FileRepositorySettings:25",
+        "DuplicateCheckSettings:42",
+        "FileNameEntrySettings:55",
+        "AlbumSettings:62",
+        "LogManagementSettings:79",
+        "AppConfig:88"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/setting/setting_routes.py",
+      "module": "backend/setting",
+      "role": "route",
+      "lines": 68,
+      "symbols": [
+        "get_setting:19",
+        "update_setting:38"
+      ],
+      "routes": [
+        {
+          "path": "/api/setting/get",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/get",
+          "blueprint": "setting_bp",
+          "auth_decorator": true,
+          "handler": "get_setting",
+          "line": 19,
+          "file": "backend/setting/setting_routes.py"
+        },
+        {
+          "path": "/api/setting/update",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/update",
+          "blueprint": "setting_bp",
+          "auth_decorator": true,
+          "handler": "update_setting",
+          "line": 38,
+          "file": "backend/setting/setting_routes.py"
+        }
+      ],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/setting/setting_service.py",
+      "module": "backend/setting",
+      "role": "service",
+      "lines": 481,
+      "symbols": [
+        "SettingService:27"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/system/changelog_models.py",
+      "module": "backend/system",
+      "role": "model",
+      "lines": 34,
+      "symbols": [
+        "ChangelogEntryResult:6",
+        "ChangelogResult:22"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/system/changelog_service.py",
+      "module": "backend/system",
+      "role": "service",
+      "lines": 152,
+      "symbols": [
+        "ChangelogService:12"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/system/log_cleanup_service.py",
+      "module": "backend/system",
+      "role": "service",
+      "lines": 66,
+      "symbols": [
+        "LogCleanupService:12"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/system/system_routes.py",
+      "module": "backend/system",
+      "role": "route",
+      "lines": 177,
+      "symbols": [
+        "_can_view_changelog:21",
+        "_read_client_error_text:36",
+        "get_changelog:51",
+        "mark_changelog_read:72",
+        "get_logs:94",
+        "get_log_files:115",
+        "get_log_dir_size:125",
+        "get_app_version:135",
+        "report_client_error:147"
+      ],
+      "routes": [
+        {
+          "path": "/api/system/changelog",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/changelog",
+          "blueprint": "system_bp",
+          "auth_decorator": true,
+          "handler": "get_changelog",
+          "line": 51,
+          "file": "backend/system/system_routes.py"
+        },
+        {
+          "path": "/api/system/changelog/read",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/changelog/read",
+          "blueprint": "system_bp",
+          "auth_decorator": true,
+          "handler": "mark_changelog_read",
+          "line": 72,
+          "file": "backend/system/system_routes.py"
+        },
+        {
+          "path": "/api/system/logs",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/logs",
+          "blueprint": "system_bp",
+          "auth_decorator": true,
+          "handler": "get_logs",
+          "line": 94,
+          "file": "backend/system/system_routes.py"
+        },
+        {
+          "path": "/api/system/logs/files",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/logs/files",
+          "blueprint": "system_bp",
+          "auth_decorator": true,
+          "handler": "get_log_files",
+          "line": 115,
+          "file": "backend/system/system_routes.py"
+        },
+        {
+          "path": "/api/system/logs/size",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/logs/size",
+          "blueprint": "system_bp",
+          "auth_decorator": true,
+          "handler": "get_log_dir_size",
+          "line": 125,
+          "file": "backend/system/system_routes.py"
+        },
+        {
+          "path": "/api/system/version",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/version",
+          "blueprint": "system_bp",
+          "auth_decorator": false,
+          "handler": "get_app_version",
+          "line": 135,
+          "file": "backend/system/system_routes.py"
+        },
+        {
+          "path": "/api/system/client-error",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/client-error",
+          "blueprint": "system_bp",
+          "auth_decorator": true,
+          "handler": "report_client_error",
+          "line": 147,
+          "file": "backend/system/system_routes.py"
+        }
+      ],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/system/system_service.py",
+      "module": "backend/system",
+      "role": "service",
+      "lines": 186,
+      "symbols": [
+        "LogDirectoryInfo:15",
+        "LogCleanupResultInfo:24",
+        "SystemService:33"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/task_center/task_center_service.py",
+      "module": "backend/task_center",
+      "role": "service",
+      "lines": 221,
+      "symbols": [
+        "TaskCenterService:23"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/task_center/task_models.py",
+      "module": "backend/task_center",
+      "role": "model",
+      "lines": 42,
+      "symbols": [
+        "CurrentTaskInfo:6",
+        "CurrentTaskListResult:36"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/task_center/task_routes.py",
+      "module": "backend/task_center",
+      "role": "route",
+      "lines": 60,
+      "symbols": [
+        "list_tasks:18",
+        "control_task:30"
+      ],
+      "routes": [
+        {
+          "path": "/api/tasks/list",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/list",
+          "blueprint": "task_bp",
+          "auth_decorator": true,
+          "handler": "list_tasks",
+          "line": 18,
+          "file": "backend/task_center/task_routes.py"
+        },
+        {
+          "path": "/api/tasks/control",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/control",
+          "blueprint": "task_bp",
+          "auth_decorator": true,
+          "handler": "control_task",
+          "line": 30,
+          "file": "backend/task_center/task_routes.py"
+        }
+      ],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/user/user_models.py",
+      "module": "backend/user",
+      "role": "model",
+      "lines": 90,
+      "symbols": [
+        "UserResult:6",
+        "CurrentUserResult:24",
+        "RepositoryPermissionInfo:38",
+        "UserRepositoryPermissionResult:50",
+        "LoginHistoryResult:66",
+        "LoginHistoryPageResult:78"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/user/user_routes.py",
+      "module": "backend/user",
+      "role": "route",
+      "lines": 243,
+      "symbols": [
+        "_parse_permission_items:23",
+        "get_current_user:48",
+        "list_users:65",
+        "add_user:78",
+        "get_user_permissions:110",
+        "update_user_permissions:127",
+        "rename_user:153",
+        "delete_user:176",
+        "update_password:199",
+        "get_login_history:225"
+      ],
+      "routes": [
+        {
+          "path": "/api/user/me",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/me",
+          "blueprint": "user_bp",
+          "auth_decorator": true,
+          "handler": "get_current_user",
+          "line": 48,
+          "file": "backend/user/user_routes.py"
+        },
+        {
+          "path": "/api/user/list",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/list",
+          "blueprint": "user_bp",
+          "auth_decorator": false,
+          "handler": "list_users",
+          "line": 65,
+          "file": "backend/user/user_routes.py"
+        },
+        {
+          "path": "/api/user/add",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/add",
+          "blueprint": "user_bp",
+          "auth_decorator": false,
+          "handler": "add_user",
+          "line": 78,
+          "file": "backend/user/user_routes.py"
+        },
+        {
+          "path": "/api/user/permissions",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/permissions",
+          "blueprint": "user_bp",
+          "auth_decorator": false,
+          "handler": "get_user_permissions",
+          "line": 110,
+          "file": "backend/user/user_routes.py"
+        },
+        {
+          "path": "/api/user/update_permissions",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/update_permissions",
+          "blueprint": "user_bp",
+          "auth_decorator": false,
+          "handler": "update_user_permissions",
+          "line": 127,
+          "file": "backend/user/user_routes.py"
+        },
+        {
+          "path": "/api/user/rename",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/rename",
+          "blueprint": "user_bp",
+          "auth_decorator": false,
+          "handler": "rename_user",
+          "line": 153,
+          "file": "backend/user/user_routes.py"
+        },
+        {
+          "path": "/api/user/delete",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/delete",
+          "blueprint": "user_bp",
+          "auth_decorator": false,
+          "handler": "delete_user",
+          "line": 176,
+          "file": "backend/user/user_routes.py"
+        },
+        {
+          "path": "/api/user/update_password",
+          "methods": [
+            "POST"
+          ],
+          "rule": "/update_password",
+          "blueprint": "user_bp",
+          "auth_decorator": false,
+          "handler": "update_password",
+          "line": 199,
+          "file": "backend/user/user_routes.py"
+        },
+        {
+          "path": "/api/user/login_history",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/login_history",
+          "blueprint": "user_bp",
+          "auth_decorator": false,
+          "handler": "get_login_history",
+          "line": 225,
+          "file": "backend/user/user_routes.py"
+        }
+      ],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/user/user_service.py",
+      "module": "backend/user",
+      "role": "service",
+      "lines": 767,
+      "symbols": [
+        "UserService:23"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/album/album_browse.js",
+      "module": "frontend/album",
+      "role": "page-script",
+      "lines": 4141,
+      "symbols": [
+        "State",
+        "API",
+        "UIController",
+        "App"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/album/album_browse_request.js",
+      "module": "frontend/album",
+      "role": "api-client",
+      "lines": 327,
+      "symbols": [
+        "AlbumBrowseRequest"
+      ],
+      "routes": [],
+      "api_urls": [
+        "/api/album/category/correct",
+        "/api/album/category/correct-batch",
+        "/api/album/favorite",
+        "/api/album/user-categories",
+        "/api/album/user-category/assign",
+        "/api/file_repository/metadata-refresh",
+        "/api/file_repository/move_to_recycle_bin",
+        "/api/file_repository/progress",
+        "/api/file_repository/scan",
+        "/api/file_repository/stop",
+        "/api/user/me"
+      ],
+      "tables": []
+    },
+    {
+      "path": "frontend/album/album_setting.js",
+      "module": "frontend/album",
+      "role": "page-script",
+      "lines": 1201,
+      "symbols": [
+        "State",
+        "API",
+        "UIController",
+        "App"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/album/album_setting_request.js",
+      "module": "frontend/album",
+      "role": "api-client",
+      "lines": 307,
+      "symbols": [
+        "AlbumSettingRequest"
+      ],
+      "routes": [],
+      "api_urls": [
+        "/api/album/face/clear",
+        "/api/album/face/pause",
+        "/api/album/face/start",
+        "/api/album/face/status",
+        "/api/album/face/stop",
+        "/api/album/settings",
+        "/api/album/thumbnail/generate",
+        "/api/album/thumbnail/usage",
+        "/api/album/user-categories",
+        "/api/file_repository/thumbnail/clear",
+        "/api/file_repository/thumbnail/sync/progress",
+        "/api/file_repository/thumbnail/sync/start",
+        "/api/file_repository/thumbnail/sync/stop",
+        "/api/user/me"
+      ],
+      "tables": []
+    },
+    {
+      "path": "frontend/album/photo_categories.js",
+      "module": "frontend/album",
+      "role": "page-script",
+      "lines": 707,
+      "symbols": [
+        "State",
+        "API",
+        "UIController",
+        "App"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/album/photo_categories_request.js",
+      "module": "frontend/album",
+      "role": "api-client",
+      "lines": 124,
+      "symbols": [
+        "PhotoCategoriesRequest"
+      ],
+      "routes": [],
+      "api_urls": [
+        "/api/album/category/counts",
+        "/api/album/face/correct",
+        "/api/album/people/batch-rename",
+        "/api/album/people/rename",
+        "/api/user/me"
+      ],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/appearance_manager.js",
+      "module": "frontend/common",
+      "role": "shared",
+      "lines": 138,
+      "symbols": [
+        "AppearanceManager"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/common.js",
+      "module": "frontend/common",
+      "role": "shared",
+      "lines": 71,
+      "symbols": [
+        "CommonUtils"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/current_tasks/current_tasks.js",
+      "module": "frontend/common",
+      "role": "shared",
+      "lines": 419,
+      "symbols": [
+        "CurrentTasksState",
+        "CurrentTasksAPI",
+        "CurrentTasksUI",
+        "CurrentTasksApp"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/current_tasks/current_tasks_request.js",
+      "module": "frontend/common",
+      "role": "api-client",
+      "lines": 24,
+      "symbols": [
+        "CurrentTasksRequest"
+      ],
+      "routes": [],
+      "api_urls": [
+        "/api/tasks/control",
+        "/api/tasks/list"
+      ],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/error_reporter.js",
+      "module": "frontend/common",
+      "role": "shared",
+      "lines": 226,
+      "symbols": [
+        "GlobalErrorReporter"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/header_toolbar/default/default_header_toolbar.js",
+      "module": "frontend/common",
+      "role": "shared",
+      "lines": 86,
+      "symbols": [
+        "HeaderToolbar"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/header_toolbar/search/search_header_toolbar.js",
+      "module": "frontend/common",
+      "role": "shared",
+      "lines": 117,
+      "symbols": [
+        "SearchHeaderToolbar"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/i18n/en.js",
+      "module": "frontend/common",
+      "role": "i18n",
+      "lines": 873,
+      "symbols": [
+        "I18nEn"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/i18n/i18n_utils.js",
+      "module": "frontend/common",
+      "role": "i18n",
+      "lines": 121,
+      "symbols": [
+        "I18nManager"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/i18n/zh.js",
+      "module": "frontend/common",
+      "role": "i18n",
+      "lines": 873,
+      "symbols": [
+        "I18nZh"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/lib/crypto-js.min.js",
+      "module": "frontend/common",
+      "role": "shared",
+      "lines": 1,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/media_preview/media_preview.js",
+      "module": "frontend/common",
+      "role": "shared",
+      "lines": 538,
+      "symbols": [
+        "MediaPreview"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/page_bar/page_bar.js",
+      "module": "frontend/common",
+      "role": "shared",
+      "lines": 103,
+      "symbols": [
+        "PageBar"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/repo_context.js",
+      "module": "frontend/common",
+      "role": "shared",
+      "lines": 42,
+      "symbols": [
+        "RepoContext"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/repository_request.js",
+      "module": "frontend/common",
+      "role": "api-client",
+      "lines": 108,
+      "symbols": [
+        "RepositoryRequest"
+      ],
+      "routes": [],
+      "api_urls": [
+        "/api/repository/config/update",
+        "/api/repository/create",
+        "/api/repository/delete",
+        "/api/repository/list",
+        "/api/repository/rename"
+      ],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/request.js",
+      "module": "frontend/common",
+      "role": "shared",
+      "lines": 191,
+      "symbols": [
+        "Request"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/theme_manager.js",
+      "module": "frontend/common",
+      "role": "shared",
+      "lines": 74,
+      "symbols": [
+        "ThemeManager"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/thumbnail_queue/thumbnail_queue.js",
+      "module": "frontend/common",
+      "role": "shared",
+      "lines": 113,
+      "symbols": [
+        "ThumbnailQueue"
+      ],
+      "routes": [],
+      "api_urls": [
+        "/api/file_repository/thumbnail/ensure"
+      ],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/toast.js",
+      "module": "frontend/common",
+      "role": "shared",
+      "lines": 45,
+      "symbols": [
+        "Toast"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/ui_components.js",
+      "module": "frontend/common",
+      "role": "shared",
+      "lines": 419,
+      "symbols": [
+        "ProgressStatus",
+        "UIComponents"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/widget/progress_button.js",
+      "module": "frontend/common",
+      "role": "shared",
+      "lines": 149,
+      "symbols": [
+        "ProgressButtonWidget"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_name_repository/already_entered_file/already_entered_file.js",
+      "module": "frontend/file_name_repository",
+      "role": "page-script",
+      "lines": 283,
+      "symbols": [
+        "State",
+        "UIController",
+        "App"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_name_repository/already_entered_file/already_entered_file_request.js",
+      "module": "frontend/file_name_repository",
+      "role": "api-client",
+      "lines": 99,
+      "symbols": [
+        "AlreadyEnteredAPI"
+      ],
+      "routes": [],
+      "api_urls": [
+        "/api/file_name_repository/already_entered/add",
+        "/api/file_name_repository/already_entered/batch_delete",
+        "/api/file_name_repository/already_entered/clear",
+        "/api/file_name_repository/already_entered/list?",
+        "/api/setting/get"
+      ],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_name_repository/pending_entry_file/batch_entry/batch_check_results.js",
+      "module": "frontend/file_name_repository",
+      "role": "page-script",
+      "lines": 379,
+      "symbols": [
+        "State",
+        "UIController",
+        "App"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_name_repository/pending_entry_file/batch_entry/batch_check_results_request.js",
+      "module": "frontend/file_name_repository",
+      "role": "api-client",
+      "lines": 92,
+      "symbols": [
+        "BatchCheckResultsRequest"
+      ],
+      "routes": [],
+      "api_urls": [
+        "/api/file_name_repository/pending_entry/add",
+        "/api/file_name_repository/pending_entry/check_clear",
+        "/api/file_name_repository/pending_entry/check_results?",
+        "/api/file_name_repository/pending_entry/check_status"
+      ],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_name_repository/pending_entry_file/batch_entry/batch_entry.js",
+      "module": "frontend/file_name_repository",
+      "role": "page-script",
+      "lines": 174,
+      "symbols": [
+        "State",
+        "UIController",
+        "App"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_name_repository/pending_entry_file/batch_entry/batch_entry_request.js",
+      "module": "frontend/file_name_repository",
+      "role": "api-client",
+      "lines": 48,
+      "symbols": [
+        "BatchEntryRequest"
+      ],
+      "routes": [],
+      "api_urls": [
+        "/api/file_name_repository/pending_entry/check_batch",
+        "/api/file_name_repository/pending_entry/check_status"
+      ],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_name_repository/pending_entry_file/pending_entry_file.js",
+      "module": "frontend/file_name_repository",
+      "role": "page-script",
+      "lines": 424,
+      "symbols": [
+        "State",
+        "UIController",
+        "App"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_name_repository/pending_entry_file/pending_entry_file_request.js",
+      "module": "frontend/file_name_repository",
+      "role": "api-client",
+      "lines": 61,
+      "symbols": [
+        "PendingEntryAPI"
+      ],
+      "routes": [],
+      "api_urls": [
+        "/api/file_name_repository/already_entered/add",
+        "/api/file_name_repository/pending_entry/batch_delete",
+        "/api/file_name_repository/pending_entry/list?",
+        "/api/setting/get"
+      ],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_repository/duplicate_check/duplicate_check.js",
+      "module": "frontend/file_repository",
+      "role": "page-script",
+      "lines": 751,
+      "symbols": [
+        "State",
+        "UIController",
+        "App"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_repository/duplicate_check/duplicate_check_request.js",
+      "module": "frontend/file_repository",
+      "role": "api-client",
+      "lines": 129,
+      "symbols": [
+        "DuplicateCheckAPI"
+      ],
+      "routes": [],
+      "api_urls": [
+        "/api/file_repository/duplicate/check",
+        "/api/file_repository/duplicate/ignore",
+        "/api/file_repository/duplicate/latest_check_time",
+        "/api/file_repository/duplicate/list?",
+        "/api/file_repository/duplicate/progress",
+        "/api/file_repository/duplicate/stop",
+        "/api/file_repository/move_to_recycle_bin",
+        "/api/setting/get"
+      ],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_repository/file_repository.js",
+      "module": "frontend/file_repository",
+      "role": "page-script",
+      "lines": 803,
+      "symbols": [
+        "State",
+        "UIController",
+        "App"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_repository/file_repository_request.js",
+      "module": "frontend/file_repository",
+      "role": "api-client",
+      "lines": 181,
+      "symbols": [
+        "FileRepositoryAPI"
+      ],
+      "routes": [],
+      "api_urls": [
+        "/api/file_repository/list?",
+        "/api/file_repository/metadata-refresh",
+        "/api/file_repository/move_to_recycle_bin",
+        "/api/file_repository/progress",
+        "/api/file_repository/scan",
+        "/api/file_repository/stop",
+        "/api/file_repository/thumbnail/queue_count",
+        "/api/file_repository/thumbnail/start",
+        "/api/file_repository/thumbnail/stop",
+        "/api/repository/config"
+      ],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_repository/recycle_bin/recycle_bin.js",
+      "module": "frontend/file_repository",
+      "role": "page-script",
+      "lines": 397,
+      "symbols": [
+        "State",
+        "UIController",
+        "App"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_repository/recycle_bin/recycle_bin_request.js",
+      "module": "frontend/file_repository",
+      "role": "api-client",
+      "lines": 78,
+      "symbols": [
+        "RecycleBinAPI"
+      ],
+      "routes": [],
+      "api_urls": [
+        "/api/file_repository/clear_recycle_bin",
+        "/api/file_repository/clear_recycle_bin/progress",
+        "/api/file_repository/recycle_bin/list?",
+        "/api/file_repository/restore_from_recycle_bin"
+      ],
+      "tables": []
+    },
+    {
+      "path": "frontend/home/home.js",
+      "module": "frontend/home",
+      "role": "page-script",
+      "lines": 737,
+      "symbols": [
+        "HomeState",
+        "UIController",
+        "HomeChangelog",
+        "App"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/home/home_request.js",
+      "module": "frontend/home",
+      "role": "api-client",
+      "lines": 128,
+      "symbols": [
+        "HomeRequest"
+      ],
+      "routes": [],
+      "api_urls": [
+        "/api/file_repository/detail",
+        "/api/file_repository/detail/calculate",
+        "/api/logout",
+        "/api/setting/update",
+        "/api/system/changelog/read",
+        "/api/system/version",
+        "/api/user/me"
+      ],
+      "tables": []
+    },
+    {
+      "path": "frontend/login/login.js",
+      "module": "frontend/login",
+      "role": "page-script",
+      "lines": 134,
+      "symbols": [
+        "Login"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/login/login_request.js",
+      "module": "frontend/login",
+      "role": "api-client",
+      "lines": 45,
+      "symbols": [
+        "LoginRequest"
+      ],
+      "routes": [],
+      "api_urls": [
+        "/api/login",
+        "/api/system/version"
+      ],
+      "tables": []
+    },
+    {
+      "path": "frontend/organize/organize_records.js",
+      "module": "frontend/organize",
+      "role": "page-script",
+      "lines": 305,
+      "symbols": [
+        "State",
+        "UIController",
+        "App"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/organize/organize_records_request.js",
+      "module": "frontend/organize",
+      "role": "api-client",
+      "lines": 99,
+      "symbols": [
+        "OrganizeRecordsRequest"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/organize/organize_setting.js",
+      "module": "frontend/organize",
+      "role": "page-script",
+      "lines": 241,
+      "symbols": [
+        "State",
+        "UIController",
+        "App"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/organize/organize_setting_request.js",
+      "module": "frontend/organize",
+      "role": "api-client",
+      "lines": 35,
+      "symbols": [
+        "OrganizeSettingRequest"
+      ],
+      "routes": [],
+      "api_urls": [
+        "/api/organize/setting/get",
+        "/api/organize/setting/update"
+      ],
+      "tables": []
+    },
+    {
+      "path": "frontend/organize/organize_task.js",
+      "module": "frontend/organize",
+      "role": "page-script",
+      "lines": 615,
+      "symbols": [
+        "State",
+        "UIController",
+        "App"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/organize/organize_task_request.js",
+      "module": "frontend/organize",
+      "role": "api-client",
+      "lines": 110,
+      "symbols": [
+        "OrganizeTaskRequest"
+      ],
+      "routes": [],
+      "api_urls": [
+        "/api/organize/setting/get",
+        "/api/organize/task/recycle",
+        "/api/organize/task/save",
+        "/api/organize/task/skip",
+        "/api/organize/task/start"
+      ],
+      "tables": []
+    },
+    {
+      "path": "frontend/setting/setting.js",
+      "module": "frontend/setting",
+      "role": "page-script",
+      "lines": 1275,
+      "symbols": [
+        "State",
+        "UIController",
+        "App"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/setting/setting_request.js",
+      "module": "frontend/setting",
+      "role": "api-client",
+      "lines": 281,
+      "symbols": [
+        "SettingRequest"
+      ],
+      "routes": [],
+      "api_urls": [
+        "/api/file_name_repository/already_entered/clear",
+        "/api/file_name_repository/pending_entry/clear",
+        "/api/file_repository/clear_history",
+        "/api/file_repository/clear_video_features",
+        "/api/file_repository/duplicate/clear_ignore_list",
+        "/api/setting/get",
+        "/api/setting/update",
+        "/api/system/logs/size",
+        "/api/user/add",
+        "/api/user/delete",
+        "/api/user/list",
+        "/api/user/login_history?",
+        "/api/user/me",
+        "/api/user/rename",
+        "/api/user/update_password",
+        "/api/user/update_permissions"
+      ],
+      "tables": []
+    },
+    {
+      "path": "frontend/system/logs/logs.js",
+      "module": "frontend/system",
+      "role": "page-script",
+      "lines": 236,
+      "symbols": [
+        "State",
+        "UIController",
+        "App"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/system/logs/logs_request.js",
+      "module": "frontend/system",
+      "role": "api-client",
+      "lines": 28,
+      "symbols": [
+        "LogsRequest"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/video_player/video_player.js",
+      "module": "frontend/video_player",
+      "role": "page-script",
+      "lines": 129,
+      "symbols": [
+        "VideoPlayerApp"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/video_player/video_player_request.js",
+      "module": "frontend/video_player",
+      "role": "api-client",
+      "lines": 21,
+      "symbols": [
+        "VideoPlayerRequest"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/album/album_browse.html",
+      "module": "frontend/album",
+      "role": "page",
+      "lines": 320,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/album/album_setting.html",
+      "module": "frontend/album",
+      "role": "page",
+      "lines": 151,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/album/photo_categories.html",
+      "module": "frontend/album",
+      "role": "page",
+      "lines": 106,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_name_repository/already_entered_file/already_entered_file.html",
+      "module": "frontend/file_name_repository",
+      "role": "page",
+      "lines": 79,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_name_repository/pending_entry_file/batch_entry/batch_check_results.html",
+      "module": "frontend/file_name_repository",
+      "role": "page",
+      "lines": 83,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_name_repository/pending_entry_file/batch_entry/batch_entry.html",
+      "module": "frontend/file_name_repository",
+      "role": "page",
+      "lines": 93,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_name_repository/pending_entry_file/pending_entry_file.html",
+      "module": "frontend/file_name_repository",
+      "role": "page",
+      "lines": 85,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_repository/duplicate_check/duplicate_check.html",
+      "module": "frontend/file_repository",
+      "role": "page",
+      "lines": 94,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_repository/file_repository.html",
+      "module": "frontend/file_repository",
+      "role": "page",
+      "lines": 115,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_repository/recycle_bin/recycle_bin.html",
+      "module": "frontend/file_repository",
+      "role": "page",
+      "lines": 106,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/home/home.html",
+      "module": "frontend/home",
+      "role": "page",
+      "lines": 182,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/login/login.html",
+      "module": "frontend/login",
+      "role": "page",
+      "lines": 65,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/organize/organize_records.html",
+      "module": "frontend/organize",
+      "role": "page",
+      "lines": 74,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/organize/organize_setting.html",
+      "module": "frontend/organize",
+      "role": "page",
+      "lines": 98,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/organize/organize_task.html",
+      "module": "frontend/organize",
+      "role": "page",
+      "lines": 155,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/setting/setting.html",
+      "module": "frontend/setting",
+      "role": "page",
+      "lines": 418,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/system/logs/logs.html",
+      "module": "frontend/system",
+      "role": "page",
+      "lines": 81,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/video_player/video_player.html",
+      "module": "frontend/video_player",
+      "role": "page",
+      "lines": 42,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/album/album_browse.css",
+      "module": "frontend/album",
+      "role": "style",
+      "lines": 1592,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/album/album_setting.css",
+      "module": "frontend/album",
+      "role": "style",
+      "lines": 403,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/album/photo_categories.css",
+      "module": "frontend/album",
+      "role": "style",
+      "lines": 377,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/appearance_manager.css",
+      "module": "frontend/common",
+      "role": "style",
+      "lines": 99,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/common.css",
+      "module": "frontend/common",
+      "role": "style",
+      "lines": 846,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/current_tasks/current_tasks.css",
+      "module": "frontend/common",
+      "role": "style",
+      "lines": 328,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/header_toolbar/default/default_header_toolbar.css",
+      "module": "frontend/common",
+      "role": "style",
+      "lines": 80,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/header_toolbar/search/search_header_toolbar.css",
+      "module": "frontend/common",
+      "role": "style",
+      "lines": 203,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/media_preview/media_preview.css",
+      "module": "frontend/common",
+      "role": "style",
+      "lines": 297,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/page_bar/page_bar.css",
+      "module": "frontend/common",
+      "role": "style",
+      "lines": 62,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/table.css",
+      "module": "frontend/common",
+      "role": "style",
+      "lines": 137,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/themes/dark/theme.css",
+      "module": "frontend/common",
+      "role": "style",
+      "lines": 220,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/themes/light/theme.css",
+      "module": "frontend/common",
+      "role": "style",
+      "lines": 219,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/widget/progress_button.css",
+      "module": "frontend/common",
+      "role": "style",
+      "lines": 58,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_name_repository/already_entered_file/already_entered_file.css",
+      "module": "frontend/file_name_repository",
+      "role": "style",
+      "lines": 65,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_name_repository/pending_entry_file/batch_entry/batch_check_results.css",
+      "module": "frontend/file_name_repository",
+      "role": "style",
+      "lines": 88,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_name_repository/pending_entry_file/batch_entry/batch_entry.css",
+      "module": "frontend/file_name_repository",
+      "role": "style",
+      "lines": 163,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_name_repository/pending_entry_file/pending_entry_file.css",
+      "module": "frontend/file_name_repository",
+      "role": "style",
+      "lines": 44,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_repository/duplicate_check/duplicate_check.css",
+      "module": "frontend/file_repository",
+      "role": "style",
+      "lines": 373,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_repository/file_repository.css",
+      "module": "frontend/file_repository",
+      "role": "style",
+      "lines": 255,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/file_repository/recycle_bin/recycle_bin.css",
+      "module": "frontend/file_repository",
+      "role": "style",
+      "lines": 70,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/home/home.css",
+      "module": "frontend/home",
+      "role": "style",
+      "lines": 501,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/login/login.css",
+      "module": "frontend/login",
+      "role": "style",
+      "lines": 36,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/organize/organize_records.css",
+      "module": "frontend/organize",
+      "role": "style",
+      "lines": 317,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/organize/organize_setting.css",
+      "module": "frontend/organize",
+      "role": "style",
+      "lines": 150,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/organize/organize_task.css",
+      "module": "frontend/organize",
+      "role": "style",
+      "lines": 844,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/setting/setting.css",
+      "module": "frontend/setting",
+      "role": "style",
+      "lines": 524,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/system/logs/logs.css",
+      "module": "frontend/system",
+      "role": "style",
+      "lines": 116,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/video_player/video_player.css",
+      "module": "frontend/video_player",
+      "role": "style",
+      "lines": 75,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    }
+  ]
+}

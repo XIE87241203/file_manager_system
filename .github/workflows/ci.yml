@@ -24,6 +24,10 @@ jobs:
       # 用途：检出代码仓库
       uses: actions/checkout@v4
 
+    - name: Validate docs index
+      # 用途：校验文档索引与代码一致，防止 wiki 和 i18n 过期无人发现
+      run: python3 tools/gen_docs_index.py --check
+
     - name: Log in to GitHub Container Registry
       # 用途：登录到 GitHub 容器镜像仓库
       # 入参：registry (仓库地址), username (用户名), password (密钥)
