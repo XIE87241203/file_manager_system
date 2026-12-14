@@ -1,0 +1,193 @@
+/**
+ * 首页新手引导弹窗样式
+ * 说明：全部使用主题变量，自动适配亮色/暗色主题，不硬编码颜色。
+ */
+
+.onboarding-modal {
+    z-index: 2200;
+    padding: 16px;
+}
+
+.onboarding-dialog {
+    position: relative;
+    width: 100%;
+    max-width: 520px;
+    max-height: 88vh;
+    overflow-y: auto;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border-light);
+    border-radius: 12px;
+    box-shadow: 0 12px 36px var(--alpha-black-25);
+    box-sizing: border-box;
+}
+
+.onboarding-icon-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background-color: var(--color-transparent);
+    color: var(--color-text-tertiary);
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.onboarding-icon-close:hover,
+.onboarding-icon-close:focus-visible {
+    background-color: var(--color-surface-muted);
+    color: var(--color-primary);
+}
+
+.onboarding-body {
+    padding: 28px 28px 8px;
+}
+
+.onboarding-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 16px;
+    border-radius: 12px;
+    background-color: var(--color-primary-soft);
+    color: var(--color-primary);
+    font-size: 24px;
+}
+
+.onboarding-title {
+    margin: 0 0 10px;
+    font-size: 1.15rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--color-text-primary);
+}
+
+.onboarding-intro {
+    margin: 0 0 18px;
+    font-size: 0.92rem;
+    line-height: 1.7;
+    color: var(--color-text-secondary);
+}
+
+.onboarding-steps {
+    margin: 0 0 18px;
+    padding: 0;
+    list-style: none;
+    counter-reset: onboarding-step;
+}
+
+.onboarding-step {
+    position: relative;
+    margin-bottom: 14px;
+    padding: 12px 14px 12px 44px;
+    font-size: 0.92rem;
+    line-height: 1.7;
+    color: var(--color-text-primary);
+    background-color: var(--color-surface-subtle);
+    border: 1px solid var(--color-border-light);
+    border-radius: 8px;
+    counter-increment: onboarding-step;
+}
+
+.onboarding-step:last-child {
+    margin-bottom: 0;
+}
+
+.onboarding-step::before {
+    content: counter(onboarding-step);
+    position: absolute;
+    top: 11px;
+    left: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background-color: var(--color-primary);
+    color: var(--color-text-inverse);
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1;
+}
+
+.onboarding-tip {
+    margin: 0;
+    padding: 12px 14px;
+    font-size: 0.86rem;
+    line-height: 1.7;
+    color: var(--color-warning-dark);
+    background-color: var(--color-warning-soft);
+    border-radius: 8px;
+}
+
+.onboarding-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 18px 28px 24px;
+}
+
+.onboarding-btn {
+    min-width: 108px;
+    padding: 10px 18px;
+    font-size: 0.92rem;
+    font-weight: 500;
+    border-radius: 6px;
+    border: 1px solid var(--color-transparent);
+    cursor: pointer;
+    transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.onboarding-btn-primary {
+    background-color: var(--color-primary);
+    color: var(--color-text-inverse);
+}
+
+.onboarding-btn-primary:hover {
+    background-color: var(--color-primary-hover);
+}
+
+.onboarding-btn-secondary {
+    background-color: var(--color-surface);
+    color: var(--color-text-secondary);
+    border-color: var(--color-border);
+}
+
+.onboarding-btn-secondary:hover {
+    background-color: var(--color-surface-muted);
+    color: var(--color-text-primary);
+}
+
+.onboarding-btn:focus-visible,
+.onboarding-icon-close:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--alpha-primary-25);
+}
+
+@media (max-width: 600px) {
+    .onboarding-dialog {
+        max-height: 92vh;
+    }
+
+    .onboarding-body {
+        padding: 24px 18px 4px;
+    }
+
+    .onboarding-footer {
+        flex-direction: column-reverse;
+        padding: 16px 18px 20px;
+    }
+
+    .onboarding-btn {
+        width: 100%;
+    }
+}

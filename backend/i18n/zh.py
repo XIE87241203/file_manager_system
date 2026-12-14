@@ -791,4 +791,8 @@ TRANSLATIONS = {
     "service_control_process_inspect_failed": "检查后端进程失败: {error}",
     "service_control_stop_timeout": "系统后端进程未在 {timeout} 秒内退出",
     "service_control_failed": "服务控制操作失败: {error}",
+
+    # --- 新手引导 (Onboarding) ---
+    "onboarding_status_success": "获取新手引导状态成功",
+    "onboarding_status_failed": "获取新手引导状态失败",
 }

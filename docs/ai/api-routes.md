@@ -1,12 +1,12 @@
 # API 路由清单
 
-> 由 `tools/gen_docs_index.py` 自动生成，基准提交 `91c843f`。请勿手工编辑。
+> 由 `tools/gen_docs_index.py` 自动生成，基准提交 `f93608d`。请勿手工编辑。
 
-共 112 个路由。
+共 113 个路由。
 
 | 方法 | 路径 | 处理函数 | Token 装饰器 | 源文件 |
 | --- | --- | --- | --- | --- |
-| GET | `/` | `index` | 否 | backend/main.py:221 |
+| GET | `/` | `index` | 否 | backend/main.py:222 |
 | GET | `/api/album/axis` | `get_album_axis` | 是 | backend/album/album_routes.py:234 |
 | POST | `/api/album/category/correct` | `correct_album_photo_category` | 是 | backend/album/album_routes.py:606 |
 | POST | `/api/album/category/correct-batch` | `correct_album_photo_categories` | 是 | backend/album/album_routes.py:639 |
@@ -82,6 +82,7 @@
 | GET | `/api/file_repository/video/stream` | `stream_video` | 是 | backend/file_repository/file_repository_routes.py:540 |
 | POST | `/api/login` | `login` | 否 | backend/auth/auth_routes.py:14 |
 | POST | `/api/logout` | `logout` | 是 | backend/auth/auth_routes.py:61 |
+| GET | `/api/onboarding/status` | `get_onboarding_status` | 是 | backend/onboarding/onboarding_routes.py:21 |
 | GET | `/api/organize/records/export` | `export_organize_records` | 是 | backend/organize/organize_routes.py:255 |
 | GET | `/api/organize/records/list` | `get_organize_records` | 是 | backend/organize/organize_routes.py:228 |
 | GET | `/api/organize/setting/get` | `get_organize_setting` | 是 | backend/organize/organize_routes.py:23 |

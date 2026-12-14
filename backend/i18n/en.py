@@ -791,4 +791,8 @@ TRANSLATIONS = {
     "service_control_process_inspect_failed": "Failed to inspect the backend process: {error}",
     "service_control_stop_timeout": "The backend process did not exit within {timeout} seconds",
     "service_control_failed": "Service control operation failed: {error}",
+
+    # --- Onboarding ---
+    "onboarding_status_success": "Onboarding status retrieved",
+    "onboarding_status_failed": "Failed to retrieve onboarding status",
 }

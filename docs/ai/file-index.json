@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "verified_commit": "91c843f",
+  "verified_commit": "f93608d",
   "files": [
     {
       "path": "backend/album/album_routes.py",
@@ -1952,7 +1952,7 @@
       "path": "backend/i18n/en.py",
       "module": "backend/i18n",
       "role": "i18n",
-      "lines": 794,
+      "lines": 798,
       "symbols": [
         "TRANSLATIONS:1"
       ],
@@ -1964,7 +1964,7 @@
       "path": "backend/i18n/zh.py",
       "module": "backend/i18n",
       "role": "i18n",
-      "lines": 794,
+      "lines": 798,
       "symbols": [
         "TRANSLATIONS:1"
       ],
@@ -1976,21 +1976,21 @@
       "path": "backend/main.py",
       "module": "backend",
       "role": "app-entry",
-      "lines": 322,
+      "lines": 324,
       "symbols": [
-        "prepare_error_context:64",
-        "inject_repo_context:74",
-        "enforce_repo_permissions:130",
-        "_SENSITIVE_LOG_KEYS:165",
-        "_mask_token:168",
-        "_sanitize_log_data:180",
-        "log_request_info:197",
-        "index:221",
-        "bad_request:233",
-        "page_not_found:237",
-        "handle_http_exception:244",
-        "handle_global_exception:263",
-        "start_server:285"
+        "prepare_error_context:65",
+        "inject_repo_context:75",
+        "enforce_repo_permissions:131",
+        "_SENSITIVE_LOG_KEYS:166",
+        "_mask_token:169",
+        "_sanitize_log_data:181",
+        "log_request_info:198",
+        "index:222",
+        "bad_request:234",
+        "page_not_found:238",
+        "handle_http_exception:245",
+        "handle_global_exception:264",
+        "start_server:287"
       ],
       "routes": [
         {
@@ -2002,7 +2002,7 @@
           "blueprint": "app",
           "auth_decorator": false,
           "handler": "index",
-          "line": 221,
+          "line": 222,
           "file": "backend/main.py"
         }
       ],
@@ -2536,6 +2536,56 @@
       "lines": 22,
       "symbols": [
         "VideoFileInfoResult:9"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/onboarding/onboarding_models.py",
+      "module": "backend/onboarding",
+      "role": "model",
+      "lines": 30,
+      "symbols": [
+        "OnboardingStage:4",
+        "OnboardingStatusResult:17"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/onboarding/onboarding_routes.py",
+      "module": "backend/onboarding",
+      "role": "route",
+      "lines": 38,
+      "symbols": [
+        "get_onboarding_status:21"
+      ],
+      "routes": [
+        {
+          "path": "/api/onboarding/status",
+          "methods": [
+            "GET"
+          ],
+          "rule": "/status",
+          "blueprint": "onboarding_bp",
+          "auth_decorator": true,
+          "handler": "get_onboarding_status",
+          "line": 21,
+          "file": "backend/onboarding/onboarding_routes.py"
+        }
+      ],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "backend/onboarding/onboarding_service.py",
+      "module": "backend/onboarding",
+      "role": "service",
+      "lines": 69,
+      "symbols": [
+        "OnboardingService:10"
       ],
       "routes": [],
       "api_urls": [],
@@ -3538,7 +3588,7 @@
       "path": "frontend/common/i18n/en.js",
       "module": "frontend/common",
       "role": "i18n",
-      "lines": 873,
+      "lines": 892,
       "symbols": [
         "I18nEn"
       ],
@@ -3562,7 +3612,7 @@
       "path": "frontend/common/i18n/zh.js",
       "module": "frontend/common",
       "role": "i18n",
-      "lines": 873,
+      "lines": 892,
       "symbols": [
         "I18nZh"
       ],
@@ -3587,6 +3637,30 @@
       "lines": 538,
       "symbols": [
         "MediaPreview"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/onboarding/onboarding.js",
+      "module": "frontend/common",
+      "role": "shared",
+      "lines": 262,
+      "symbols": [
+        "OnboardingGuide"
+      ],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/onboarding/onboarding_request.js",
+      "module": "frontend/common",
+      "role": "api-client",
+      "lines": 20,
+      "symbols": [
+        "OnboardingRequest"
       ],
       "routes": [],
       "api_urls": [],
@@ -3939,7 +4013,7 @@
       "path": "frontend/home/home.js",
       "module": "frontend/home",
       "role": "page-script",
-      "lines": 737,
+      "lines": 775,
       "symbols": [
         "HomeState",
         "UIController",
@@ -4281,7 +4355,7 @@
       "path": "frontend/home/home.html",
       "module": "frontend/home",
       "role": "page",
-      "lines": 182,
+      "lines": 185,
       "symbols": [],
       "routes": [],
       "api_urls": [],
@@ -4442,6 +4516,16 @@
       "module": "frontend/common",
       "role": "style",
       "lines": 297,
+      "symbols": [],
+      "routes": [],
+      "api_urls": [],
+      "tables": []
+    },
+    {
+      "path": "frontend/common/onboarding/onboarding.css",
+      "module": "frontend/common",
+      "role": "style",
+      "lines": 193,
       "symbols": [],
       "routes": [],
       "api_urls": [],

@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "verified_commit": "91c843f",
+  "verified_commit": "f93608d",
   "counts": {
-    "backend_py": 148,
-    "frontend_js": 57,
+    "backend_py": 151,
+    "frontend_js": 59,
     "frontend_html": 18,
-    "frontend_css": 29,
-    "api_routes": 112,
-    "backend_i18n_keys": 751,
-    "frontend_i18n_keys": 840,
+    "frontend_css": 30,
+    "api_routes": 113,
+    "backend_i18n_keys": 753,
+    "frontend_i18n_keys": 858,
     "db_version": 33
   },
   "modules": [
@@ -306,6 +306,22 @@
       ]
     },
     {
+      "id": "backend/onboarding",
+      "title": "backend/onboarding",
+      "keywords": [],
+      "wiki": [],
+      "file_count": 3,
+      "route_count": 1,
+      "entry_files": [
+        "backend/onboarding/onboarding_routes.py"
+      ],
+      "source_files": [
+        "backend/onboarding/onboarding_models.py",
+        "backend/onboarding/onboarding_routes.py",
+        "backend/onboarding/onboarding_service.py"
+      ]
+    },
+    {
       "id": "backend/organize",
       "title": "文件整理模块",
       "keywords": [
@@ -485,7 +501,7 @@
       "wiki": [
         "docs/wiki/07-前端页面与组件约定.md"
       ],
-      "file_count": 32,
+      "file_count": 35,
       "route_count": 0,
       "entry_files": [],
       "source_files": [
@@ -501,6 +517,8 @@
         "frontend/common/i18n/zh.js",
         "frontend/common/lib/crypto-js.min.js",
         "frontend/common/media_preview/media_preview.js",
+        "frontend/common/onboarding/onboarding.js",
+        "frontend/common/onboarding/onboarding_request.js",
         "frontend/common/page_bar/page_bar.js",
         "frontend/common/repo_context.js",
         "frontend/common/repository_request.js",
@@ -516,6 +534,7 @@
         "frontend/common/header_toolbar/default/default_header_toolbar.css",
         "frontend/common/header_toolbar/search/search_header_toolbar.css",
         "frontend/common/media_preview/media_preview.css",
+        "frontend/common/onboarding/onboarding.css",
         "frontend/common/page_bar/page_bar.css",
         "frontend/common/table.css",
         "frontend/common/themes/dark/theme.css",

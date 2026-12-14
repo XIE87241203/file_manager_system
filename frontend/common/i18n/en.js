@@ -869,5 +869,24 @@ const I18nEn = {
         "rotate": "Rotation",
         "portrait": "Portrait",
         "landscape": "Landscape"
+    },
+    "onboarding": {
+        "later": "Later",
+        "no_path_title": "First, tell us where your files are",
+        "no_path_intro": "The system doesn't know which folder holds your files yet. Set a folder first, and then it can help you organize files, find duplicates and browse photos by album.",
+        "no_path_step_1": "Click the \"Go to folder settings\" button below to open the settings page.",
+        "no_path_step_2": "In the \"Repository directories\" row, click the \"Add directory\" button on the right.",
+        "no_path_step_3": "Type the folder path in the box, for example D:\\MyFiles or /volume1/photo, then click \"OK\".",
+        "no_path_step_4": "Click the save button (floppy disk icon) at the top right. Seeing \"Saved successfully\" means the folder is set.",
+        "no_path_tip": "Enter a folder, not a single file. If you are unsure, open that folder on your computer and copy the whole path from the address bar.",
+        "no_path_primary": "Go to folder settings",
+        "no_index_title": "Folder is set - one last step",
+        "no_index_intro": "The system now knows where your files are, but it hasn't registered them yet. After the index is built, the file list, duplicate check and albums will show content.",
+        "no_index_step_1": "Click the \"Go to build index\" button below to open the file repository page.",
+        "no_index_step_2": "Click the menu button (three lines icon) at the top right, then choose \"Build index\".",
+        "no_index_step_3": "In the confirmation dialog, click \"Build index\". On first use we recommend ticking \"Rescan all indexes\" so no file is missed.",
+        "no_index_step_4": "Wait for the progress to finish. With many files this can take minutes to tens of minutes, and you can do other things meanwhile.",
+        "no_index_tip": "Building the index only records file information. It never moves, changes or deletes any of your files.",
+        "no_index_primary": "Go to build index"
     }
 };

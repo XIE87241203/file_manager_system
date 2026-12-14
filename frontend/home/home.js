@@ -213,6 +213,7 @@ const HomeChangelog = {
     closeIcon: null,
     closeButton: null,
     previousFocus: null,
+    autoShowSettle: null, // 自动弹出的更新日志关闭后要执行的一次性回调
 
     /**
      * @description 用途说明：缓存更新日志弹窗元素并绑定关闭、折叠和键盘交互。
@@ -236,16 +237,29 @@ const HomeChangelog = {
 
     /**
      * @description 用途说明：权限确定后检查未读版本，仅在需要时自动弹出。
+     * @param {Function} onSettled - 入参说明：可选回调；若弹出了更新日志则在关闭后执行，否则立即执行。
      * @returns {void} - 返回值说明：无。
      */
-    checkAuto() {
-        if (!HomeState.canViewChangelog) return;
+    checkAuto(onSettled) {
+        const settle = typeof onSettled === 'function' ? onSettled : null;
+        if (!HomeState.canViewChangelog) {
+            if (settle) settle();
+            return;
+        }
         HomeRequest.getChangelog(
             'unread',
             (data) => {
-                if (data && data.auto_show) this.open('unread', data);
+                if (data && data.auto_show) {
+                    this.autoShowSettle = settle;
+                    this.open('unread', data);
+                    return;
+                }
+                if (settle) settle();
             },
-            () => {} // 自动检查失败时保持安静，用户仍可通过菜单手动打开。
+            () => {
+                // 自动检查失败时保持安静，用户仍可通过菜单手动打开。
+                if (settle) settle();
+            }
         );
     },
 
@@ -312,6 +326,7 @@ const HomeChangelog = {
 
     /**
      * @description 用途说明：关闭弹窗并异步保存当前版本已读状态。
+     * 说明：若本次弹窗是自动弹出的，关闭后执行挂起的回调（例如首页新手引导），避免两个弹窗叠加。
      * @returns {void} - 返回值说明：无。
      */
     close() {
@@ -322,6 +337,15 @@ const HomeChangelog = {
         document.body.classList.remove('changelog-open');
         if (this.previousFocus && typeof this.previousFocus.focus === 'function') {
             this.previousFocus.focus();
+        }
+        const settle = this.autoShowSettle;
+        this.autoShowSettle = null;
+        if (settle) {
+            try {
+                settle();
+            } catch (error) {
+                console.error('Changelog settle callback failed:', error);
+            }
         }
         if (!version) return;
         HomeRequest.markChangelogRead(
@@ -517,13 +541,27 @@ const App = {
                         UIController.buildRepoSelector(HomeState.repos, currentId, HomeState.isAdmin);
                         this.bindRepoSelector();
                         UIController.applyMenuPermissions();
-                        HomeChangelog.checkAuto();
+                        // 更新日志若自动弹出，等它关闭后再检查新手引导，避免两个弹窗叠加
+                        HomeChangelog.checkAuto(() => this.startOnboardingGuide());
                         if (currentId > 0 && HomeState.currentRepoPermission !== 'member') this.loadRepoStats();
                     },
                     (msg) => console.error('Failed to load repositories:', msg)
                 );
             },
             (msg) => console.error('Failed to load current user:', msg)
+        );
+    },
+
+    /**
+     * @description 用途说明：请求并展示新手引导，判断逻辑与弹窗由 onboarding 公共组件负责。
+     * @returns {void} - 返回值说明：无
+     */
+    startOnboardingGuide() {
+        if (HomeState.currentRepoId <= 0) return;
+        OnboardingGuide.check(
+            HomeState.currentRepoId,
+            HomeState.currentRepoPermission,
+            HomeState.isAdmin
         );
     },
 
