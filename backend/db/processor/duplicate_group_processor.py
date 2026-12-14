@@ -310,10 +310,17 @@ class DuplicateGroupProcessor(BaseDBProcessor):
         file_index: type = DBConstants.FileIndex
         duplicate_file: type = DBConstants.DuplicateFile
         duplicate_group: type = DBConstants.DuplicateGroup
+        ignore_list: type = DBConstants.DuplicateIgnoreList
+        # 忽略清单中的文件不参与展示与分组有效性判断
+        ignore_exclusion: str = (
+            f"AND NOT EXISTS (SELECT 1 FROM {ignore_list.TABLE_NAME} ig "
+            f"WHERE ig.{ignore_list.COL_FILE_PATH} = df.{duplicate_file.COL_FILE_PATH})"
+        )
         active_join: str = (
             f"INNER JOIN {file_index.TABLE_NAME} fi "
             f"ON fi.{file_index.COL_FILE_PATH} = df.{duplicate_file.COL_FILE_PATH} "
-            f"AND {file_index.active_condition('fi')}"
+            f"AND {file_index.active_condition('fi')} "
+            f"{ignore_exclusion}"
         )
         valid_groups_sql: str = (
             f"SELECT df.{duplicate_file.COL_FILE_GROUP_ID} "
@@ -377,6 +384,7 @@ class DuplicateGroupProcessor(BaseDBProcessor):
               ON fi.{file_index.COL_FILE_PATH} = df.{duplicate_file.COL_FILE_PATH}
             WHERE df.{duplicate_file.COL_FILE_GROUP_ID} IN ({placeholders})
               AND {file_index.active_condition('fi')}
+              {ignore_exclusion}
         """
         all_file_rows: List[dict] = BaseDBProcessor._execute(file_query, tuple(group_ids), is_query=True)
 
@@ -420,6 +428,7 @@ class DuplicateGroupProcessor(BaseDBProcessor):
         """
         file_index: type = DBConstants.FileIndex
         duplicate_file: type = DBConstants.DuplicateFile
+        ignore_list: type = DBConstants.DuplicateIgnoreList
         query: str = f"""
             SELECT COUNT(*) AS total FROM (
                 SELECT df.{duplicate_file.COL_FILE_GROUP_ID}
@@ -427,6 +436,10 @@ class DuplicateGroupProcessor(BaseDBProcessor):
                 INNER JOIN {file_index.TABLE_NAME} fi
                   ON fi.{file_index.COL_FILE_PATH} = df.{duplicate_file.COL_FILE_PATH}
                   AND {file_index.active_condition('fi')}
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM {ignore_list.TABLE_NAME} ig
+                    WHERE ig.{ignore_list.COL_FILE_PATH} = df.{duplicate_file.COL_FILE_PATH}
+                )
                 GROUP BY df.{duplicate_file.COL_FILE_GROUP_ID}
                 HAVING COUNT(*) >= 2
             )

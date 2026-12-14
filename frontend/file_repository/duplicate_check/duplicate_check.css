@@ -203,6 +203,32 @@
     background-color: var(--color-danger-hover);
 }
 
+/* 底部操作栏右侧按钮横向排列 */
+.footer-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* 底部批量忽略按钮样式（主题色，区别于危险色删除按钮） */
+.btn-ignore-icon {
+    height: 40px;
+    padding: 0 16px;
+    background-color: var(--color-primary-bootstrap);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    transition: background-color 0.2s;
+    white-space: nowrap;
+}
+
+.btn-ignore-icon:hover {
+    background-color: var(--color-primary-bootstrap-hover);
+}
+
 /* 组内文件列表 */
 .file-item-table {
     width: 100%;

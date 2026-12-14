@@ -289,6 +289,13 @@ TRANSLATIONS = {
     "dup_video_md5_matched": "视频 MD5 匹配成功：{name}",
     "dup_video_fingerprint_matched": "视频指纹匹配成功：{name} -> 组 {representative} (相似度: {similarity})",
     "dup_video_parse_hash_error": "解析视频哈希序列出错: {error}",
+    "dup_ignore_log": "用户 {user} 忽略 {count} 个查重结果文件",
+    "dup_ignore_invalid": "忽略失败：未提供有效的文件路径",
+    "dup_ignore_success": "已忽略 {count} 个文件，后续查重将不再显示",
+    "dup_ignore_failed": "忽略文件失败",
+    "dup_ignore_clear_log": "用户 {user} 请求清空查重忽略清单",
+    "dup_ignore_clear_success": "查重忽略清单已清空",
+    "dup_ignore_clear_failed": "清空查重忽略清单失败",
 
     # --- 配置 (Config) ---
     "config_get_success": "获取配置成功",
@@ -756,6 +763,8 @@ TRANSLATIONS = {
     "db_migrate_v31_failed": "数据库升级至版本 31 失败: {error}",
     "db_migrate_v32_success": "数据库已升级至版本 32，相册排序与人脸匹配索引已就绪",
     "db_migrate_v32_failed": "数据库升级至版本 32 失败: {error}",
+    "db_migrate_v33_success": "数据库已升级至版本 33，查重忽略清单已就绪",
+    "db_migrate_v33_failed": "数据库升级至版本 33 失败: {error}",
     "album_category_invalid": "照片分类参数无效，或不能同时指定人物和分类",
     "album_category_counts_success": "获取照片分类数量成功",
     "album_category_counts_failed": "获取照片分类数量失败",

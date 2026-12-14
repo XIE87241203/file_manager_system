@@ -1,5 +1,6 @@
-from typing import List
+from typing import List, Set
 
+from backend.db.db_operations import DBOperations
 from backend.file_repository.duplicate_check.checker.image_checker import ImageChecker
 from backend.file_repository.duplicate_check.checker.md5_checker import MD5Checker
 from backend.file_repository.duplicate_check.checker.video.video_checker import VideoChecker
@@ -39,6 +40,8 @@ class DuplicateCheckHelper:
         self.checkers = [video_checker, image_checker, MD5Checker()]
         # 保留图片检查器引用，供批量预取特征使用
         self.image_checker: ImageChecker = image_checker
+        # 持久化忽略清单：查重时跳过被忽略的文件，避免重扫再次产出重复组
+        self.ignored_paths: Set[str] = DBOperations.get_ignored_path_set()
 
     def preload_features(self, file_infos: List[FileIndexDBModel]) -> None:
         """
@@ -52,7 +55,12 @@ class DuplicateCheckHelper:
     def add_file(self, file_info: FileIndexDBModel) -> None:
         """
         用途：遍历检查器列表，利用检查器的 is_supported 方法进行文件分发录入。
+        被列入持久化忽略清单的文件会被跳过，不再参与本次查重。
         """
+        # 跳过已被用户忽略的文件
+        if file_info.file_path in self.ignored_paths:
+            return
+
         # 遍历所有检查器，找到第一个支持该路径的检查器并处理
         for checker in self.checkers:
             if checker.is_supported(file_info.file_path):

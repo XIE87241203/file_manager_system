@@ -554,7 +554,11 @@ const I18nEn = {
             "video_frame_rate_hint": "Note: 0.7 means video is similar if 70% of frames match.",
             "video_duration_ratio": "Max Duration Difference Ratio",
             "video_duration_ratio_placeholder": "Default: 0.6",
-            "video_duration_ratio_hint": "Note: Shorter video must be at least 60% of longer video."
+            "video_duration_ratio_hint": "Note: Shorter video must be at least 60% of longer video.",
+            "ignore_title": "Ignore List",
+            "clear_ignore": "Clear Ignore List",
+            "clear_ignore_desc": "Clear all ignored duplicate files. After clearing, these files will appear in check results again.",
+            "clear_ignore_confirm_msg": "Clear the duplicate ignore list? Ignored files will appear in check results again."
         },
         "maintenance": {
             "danger_title": "Danger Zone",
@@ -756,6 +760,10 @@ const I18nEn = {
         "move_to_recycle_count": "Move to Recycle Bin ({count})",
         "delete_confirm_title": "Move to Recycle Bin",
         "delete_confirm_msg": "Are you sure you want to move the selected {count} files to the recycle bin?",
+        "ignore_selected": "Ignore",
+        "ignore_selected_count": "Ignore ({count})",
+        "ignore_confirm_title": "Ignore Selected Files",
+        "ignore_confirm_msg": "Ignore the selected {count} files? Ignored files will no longer appear as duplicates. You can restore them by clearing the ignore list in Settings > Duplicate Check.",
         "mode_modal_title": "Select Check Mode",
         "mode_global": "Full Check",
         "mode_global_desc": "Clear old results and rescan all files in the repository",

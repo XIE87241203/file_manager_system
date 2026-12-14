@@ -81,6 +81,22 @@ const DuplicateCheckAPI = {
     },
 
     /**
+     * @description 用途说明：将选中的查重结果文件加入持久化忽略清单
+     * @param {Array} paths - 入参说明：待忽略文件路径数组
+     * @param {Function} onSuccess - 入参说明：成功回调
+     * @param {Function} onError - 入参说明：失败回调
+     * @returns {void} - 返回值说明：无
+     */
+    ignoreFiles(paths, onSuccess, onError) {
+        Request.post('/api/file_repository/duplicate/ignore', { file_paths: paths }, {}, true)
+            .then(res => {
+                if (res.status === 'success') onSuccess(res);
+                else onError(res.message);
+            })
+            .catch(err => onError(err.message || I18nManager.t('common.error')));
+    },
+
+    /**
      * @description 用途说明：调用通用移入回收站 API 批量处理文件
      * @param {Array} paths - 入参说明：待删除文件路径数组
      * @param {Function} onSuccess - 入参说明：成功回调

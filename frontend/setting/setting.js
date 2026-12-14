@@ -989,6 +989,7 @@ const App = {
         document.getElementById('clear-pending-entry-btn').onclick = () => this.confirmClear('pending_entry');
         document.getElementById('clear-history-btn').onclick = () => this.confirmClear('history');
         document.getElementById('clear-video-btn').onclick = () => this.confirmClear('video');
+        document.getElementById('clear-dup-ignore-btn').onclick = () => this.confirmClear('dup_ignore');
 
         // 日志管理：切换“永久保留”时联动保留天数输入框状态
         const logForeverCheckbox = document.getElementById('log-retention-forever');
@@ -1223,7 +1224,7 @@ const App = {
 
     /**
      * @description 用途说明：统一处理各种数据清理操作的二次确认及 API 触发逻辑
-     * @param {string} type - 入参说明：清理类型标识，可选 'already_entered', 'pending_entry', 'history', 'video'
+     * @param {string} type - 入参说明：清理类型标识，可选 'already_entered', 'pending_entry', 'history', 'video', 'dup_ignore'
      * @returns {void} - 返回值说明：无
      */
     confirmClear(type) {
@@ -1247,6 +1248,11 @@ const App = {
                 title: I18nManager.t('setting.maintenance.clear_video'),
                 msg: I18nManager.t('setting.maintenance.clear_video_desc'),
                 api: (success, error) => SettingRequest.clearVideoFeatures(success, error)
+            },
+            dup_ignore: {
+                title: I18nManager.t('setting.dup_check.clear_ignore'),
+                msg: I18nManager.t('setting.dup_check.clear_ignore_confirm_msg'),
+                api: (success, error) => SettingRequest.clearDuplicateIgnore(success, error)
             }
         };
         const item = config[type];

@@ -554,7 +554,11 @@ const I18nZh = {
             "video_frame_rate_hint": "说明：0.7 表示 70% 的帧相似则视为视频相似。",
             "video_duration_ratio": "最大时长比例阈值",
             "video_duration_ratio_placeholder": "默认: 0.6",
-            "video_duration_ratio_hint": "说明：短视频时长至少是长视频的 60%。"
+            "video_duration_ratio_hint": "说明：短视频时长至少是长视频的 60%。",
+            "ignore_title": "忽略清单",
+            "clear_ignore": "清空忽略清单",
+            "clear_ignore_desc": "清空所有被忽略的查重文件，清空后这些文件将重新参与查重显示。",
+            "clear_ignore_confirm_msg": "确定要清空查重忽略清单吗？清空后被忽略的文件将重新参与查重显示。"
         },
         "maintenance": {
             "danger_title": "危险操作",
@@ -756,6 +760,10 @@ const I18nZh = {
         "move_to_recycle_count": "移入回收站 ({count})",
         "delete_confirm_title": "移入回收站",
         "delete_confirm_msg": "确定要将选中的 {count} 个文件移入回收站吗？",
+        "ignore_selected": "忽略",
+        "ignore_selected_count": "忽略 ({count})",
+        "ignore_confirm_title": "忽略选中文件",
+        "ignore_confirm_msg": "确定要忽略选中的 {count} 个文件吗？忽略后这些文件将不再显示为重复，可在「系统设置 → 查重设置」中清空忽略清单恢复。",
         "mode_modal_title": "选择查重模式",
         "mode_global": "全局查重",
         "mode_global_desc": "清空旧结果，重新扫描仓库中的全部文件",

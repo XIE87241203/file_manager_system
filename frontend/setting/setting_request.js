@@ -109,6 +109,21 @@ const SettingRequest = {
     },
 
     /**
+     * @description 用途说明：清空查重忽略清单
+     * @param {Function} onSuccess - 入参说明：成功回调
+     * @param {Function} onError - 入参说明：失败回调
+     * @returns {void} - 返回值说明：无
+     */
+    clearDuplicateIgnore(onSuccess, onError) {
+        Request.post('/api/file_repository/duplicate/clear_ignore_list')
+            .then(res => {
+                if (res.status === 'success') onSuccess(res);
+                else onError(res.message);
+            })
+            .catch(err => onError(err.message || I18nManager.t('common.network_error')));
+    },
+
+    /**
      * @description 用途说明：获取当前登录用户信息（登录名与是否管理员）
      * @param {Function} onSuccess - 入参说明：成功回调，参数为 {username, is_admin}
      * @param {Function} onError - 入参说明：失败回调，参数为错误信息字符串

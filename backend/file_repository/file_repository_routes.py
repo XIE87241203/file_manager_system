@@ -1,6 +1,6 @@
 import os
 from dataclasses import asdict
-from typing import Any, Optional, Set, Tuple
+from typing import Any, List, Optional, Set, Tuple
 
 from flask import Blueprint, request, send_file
 
@@ -355,6 +355,35 @@ def get_latest_duplicate_check_time():
     # 查重时间按系统设置时区展示（数据库内部仍保存服务器本地时间，用于增量比对）
     display_time: Optional[str] = TimezoneUtils.local_to_target(time_str)
     return success_response(t('dup_get_last_time_success'), data={"time": display_time, "duration": duration})
+
+
+@file_repo_bp.route('/duplicate/ignore', methods=['POST'])
+@token_required
+def ignore_duplicate_files():
+    """
+    用途说明：将选中的查重结果文件加入持久化忽略清单，后续查重不再显示为重复。
+    """
+    data: dict = request.get_json(silent=True) or {}
+    file_paths: list = data.get('file_paths', [])
+    valid_paths: List[str] = [p for p in file_paths if isinstance(p, str) and p]
+    if not valid_paths:
+        return error_response(t('dup_ignore_invalid'), 400)
+
+    count: int = DuplicateService.ignore_files(valid_paths)
+    LogUtils.info(t('dup_ignore_log', user=_get_current_user(), count=count))
+    return success_response(t('dup_ignore_success', count=count), data={"count": count})
+
+
+@file_repo_bp.route('/duplicate/clear_ignore_list', methods=['POST'])
+@token_required
+def clear_duplicate_ignore_list():
+    """
+    用途说明：清空查重忽略清单，使被忽略的文件重新参与查重展示。
+    """
+    LogUtils.info(t('dup_ignore_clear_log', user=_get_current_user()))
+    if DuplicateService.clear_ignore_list():
+        return success_response(t('dup_ignore_clear_success'))
+    return error_response(t('dup_ignore_clear_failed'), 500)
 
 
 # --- 缩略图相关路由 ---

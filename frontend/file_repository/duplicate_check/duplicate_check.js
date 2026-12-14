@@ -61,6 +61,7 @@ const UIController = {
             summaryTime: document.getElementById('summary-time'),
             summaryDuration: document.getElementById('summary-duration'),
             globalDeleteBtn: document.getElementById('btn-delete-selected-global'),
+            globalIgnoreBtn: document.getElementById('btn-ignore-selected-global'),
             filterSimilarityType: document.getElementById('filter-similarity-type')
         };
 
@@ -345,14 +346,24 @@ const UIController = {
      */
     updateFloatingBar() {
         const checkedCount = State.selectedPaths.size;
-        const { globalDeleteBtn } = this.elements;
-        if (!globalDeleteBtn) return;
+        const { globalDeleteBtn, globalIgnoreBtn } = this.elements;
 
-        if (checkedCount > 0) {
-            globalDeleteBtn.classList.remove('hidden');
-            globalDeleteBtn.setAttribute('title', I18nManager.t('duplicate_check.move_to_recycle_count', { count: checkedCount }));
-        } else {
-            globalDeleteBtn.classList.add('hidden');
+        if (globalDeleteBtn) {
+            if (checkedCount > 0) {
+                globalDeleteBtn.classList.remove('hidden');
+                globalDeleteBtn.setAttribute('title', I18nManager.t('duplicate_check.move_to_recycle_count', { count: checkedCount }));
+            } else {
+                globalDeleteBtn.classList.add('hidden');
+            }
+        }
+
+        if (globalIgnoreBtn) {
+            if (checkedCount > 0) {
+                globalIgnoreBtn.classList.remove('hidden');
+                globalIgnoreBtn.textContent = I18nManager.t('duplicate_check.ignore_selected_count', { count: checkedCount });
+            } else {
+                globalIgnoreBtn.classList.add('hidden');
+            }
         }
     },
 
@@ -488,7 +499,7 @@ const App = {
      * 返回值说明：无
      */
     bindEvents() {
-        const { globalDeleteBtn, filterSimilarityType } = UIController.elements;
+        const { globalDeleteBtn, globalIgnoreBtn, filterSimilarityType } = UIController.elements;
 
         // 绑定全局删除按钮
         if (globalDeleteBtn) {
@@ -496,6 +507,16 @@ const App = {
                 const paths = Array.from(State.selectedPaths);
                 if (paths.length > 0) {
                     this.handleMoveToRecycleBin(paths);
+                }
+            };
+        }
+
+        // 绑定全局忽略按钮
+        if (globalIgnoreBtn) {
+            globalIgnoreBtn.onclick = () => {
+                const paths = Array.from(State.selectedPaths);
+                if (paths.length > 0) {
+                    this.handleIgnoreSelected(paths);
                 }
             };
         }
@@ -637,6 +658,36 @@ const App = {
             message: I18nManager.t('duplicate_check.delete_confirm_msg', { count: paths.length }),
             onConfirm: () => {
                 DuplicateCheckAPI.moveToRecycleBin(
+                    paths,
+                    (res) => {
+                        Toast.show(res.message || I18nManager.t('common.success'));
+                        State.selectedPaths.clear();
+                        const expandedStatesMap = {};
+                        State.results.forEach(group => {
+                            expandedStatesMap[group.id] = group.isExpanded;
+                        });
+                        State.previousExpandedStates = expandedStatesMap;
+                        this.loadResults(State.page);
+                    },
+                    (err) => Toast.show(err)
+                );
+            }
+        });
+    },
+
+    /**
+     * 用途说明：将选中文件加入持久化忽略清单，带二次确认，成功后刷新列表。
+     * 入参说明：paths (Array) - 待忽略的文件路径列表。
+     * 返回值说明：无
+     */
+    handleIgnoreSelected(paths) {
+        if (!paths || paths.length === 0) return;
+
+        UIComponents.showConfirmModal({
+            title: I18nManager.t('duplicate_check.ignore_confirm_title'),
+            message: I18nManager.t('duplicate_check.ignore_confirm_msg', { count: paths.length }),
+            onConfirm: () => {
+                DuplicateCheckAPI.ignoreFiles(
                     paths,
                     (res) => {
                         Toast.show(res.message || I18nManager.t('common.success'));

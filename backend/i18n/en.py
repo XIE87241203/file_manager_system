@@ -289,6 +289,13 @@ TRANSLATIONS = {
     "dup_video_md5_matched": "Video MD5 match successful: {name}",
     "dup_video_fingerprint_matched": "Video fingerprint match successful: {name} -> Group {representative} (Similarity: {similarity})",
     "dup_video_parse_hash_error": "Error parsing video hash sequence: {error}",
+    "dup_ignore_log": "User {user} ignored {count} duplicate result files",
+    "dup_ignore_invalid": "Ignore failed: no valid file paths provided",
+    "dup_ignore_success": "Ignored {count} files; they will no longer appear in future checks",
+    "dup_ignore_failed": "Failed to ignore files",
+    "dup_ignore_clear_log": "User {user} requested to clear the duplicate ignore list",
+    "dup_ignore_clear_success": "Duplicate ignore list cleared",
+    "dup_ignore_clear_failed": "Failed to clear duplicate ignore list",
 
     # --- Config ---
     "config_get_success": "Get configuration successful",
@@ -756,6 +763,8 @@ TRANSLATIONS = {
     "db_migrate_v31_failed": "Failed to upgrade database to version 31: {error}",
     "db_migrate_v32_success": "Database upgraded to version 32; album sorting and face matching indexes are ready",
     "db_migrate_v32_failed": "Failed to upgrade database to version 32: {error}",
+    "db_migrate_v33_success": "Database upgraded to version 33; duplicate ignore list is ready",
+    "db_migrate_v33_failed": "Failed to upgrade database to version 33: {error}",
     "album_category_invalid": "Invalid photo category, or a person and category cannot be combined",
     "album_category_counts_success": "Photo category counts retrieved successfully",
     "album_category_counts_failed": "Failed to retrieve photo category counts",

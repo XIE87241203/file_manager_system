@@ -464,6 +464,14 @@ class DBManager:
             ON {DBConstants.DuplicateFile.TABLE_FILES} ({DBConstants.DuplicateFile.COL_FILE_PATH})
         ''')
 
+        # 5.1 创建 duplicate_ignore_list 表（查重忽略清单，持久保存被忽略的文件路径）
+        cursor.execute(f'''
+            CREATE TABLE IF NOT EXISTS {DBConstants.DuplicateIgnoreList.TABLE_NAME} (
+                {DBConstants.DuplicateIgnoreList.COL_FILE_PATH} TEXT PRIMARY KEY,
+                {DBConstants.DuplicateIgnoreList.COL_ADD_TIME} DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+
         # 6. 创建 already_entered_file 表
         cursor.execute(f'''
             CREATE TABLE IF NOT EXISTS {DBConstants.AlreadyEnteredFile.TABLE_NAME} (
@@ -1168,6 +1176,20 @@ class DBManager:
                 LogUtils.info(t('db_migrate_v32_success'))
             except Exception as e:
                 LogUtils.error(t('db_migrate_v32_failed', error=str(e)))
+                raise e
+
+        if old_version < 33:
+            # 升级到版本 33：新增查重忽略清单表，用于持久保存被忽略的文件路径。
+            try:
+                cursor.execute(f'''
+                    CREATE TABLE IF NOT EXISTS {DBConstants.DuplicateIgnoreList.TABLE_NAME} (
+                        {DBConstants.DuplicateIgnoreList.COL_FILE_PATH} TEXT PRIMARY KEY,
+                        {DBConstants.DuplicateIgnoreList.COL_ADD_TIME} DATETIME DEFAULT CURRENT_TIMESTAMP
+                    )
+                ''')
+                LogUtils.info(t('db_migrate_v33_success'))
+            except Exception as e:
+                LogUtils.error(t('db_migrate_v33_failed', error=str(e)))
                 raise e
 
     @staticmethod

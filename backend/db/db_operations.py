@@ -569,6 +569,34 @@ class DBOperations:
     # --- 查重结果相关操作 (Duplicate Results) ---
 
     @staticmethod
+    def add_duplicate_ignores(file_paths: List[str]) -> int:
+        """
+        用途说明：批量加入查重忽略清单（已存在则忽略），返回实际新增条数。
+        """
+        return processor_manager.duplicate_ignore_processor.add_ignored(file_paths)
+
+    @staticmethod
+    def get_ignored_path_set() -> Set[str]:
+        """
+        用途说明：获取全部被忽略的文件路径集合，供查重计算层快速判定。
+        """
+        return processor_manager.duplicate_ignore_processor.get_ignored_path_set()
+
+    @staticmethod
+    def clear_duplicate_ignores() -> bool:
+        """
+        用途说明：清空查重忽略清单。
+        """
+        return processor_manager.duplicate_ignore_processor.clear_all()
+
+    @staticmethod
+    def get_duplicate_ignore_count() -> int:
+        """
+        用途说明：统计查重忽略清单中的记录数。
+        """
+        return processor_manager.duplicate_ignore_processor.count()
+
+    @staticmethod
     def clear_duplicate_results() -> bool:
         """
         用途说明：清空查重结果表。

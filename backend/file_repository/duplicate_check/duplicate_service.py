@@ -319,3 +319,22 @@ class DuplicateService(BaseAsyncService):
         返回值说明：Optional[float]: 耗时秒数，若从未查重则返回 None。
         """
         return DBOperations.get_last_check_duration()
+
+    @staticmethod
+    def ignore_files(file_paths: List[str]) -> int:
+        """
+        用途说明：将指定文件加入持久化忽略清单，后续查重不再显示这些文件。
+        入参说明：file_paths (List[str]): 待忽略的文件完整路径列表。
+        返回值说明：int: 实际新增的忽略记录条数。
+        """
+        if not file_paths:
+            return 0
+        return DBOperations.add_duplicate_ignores(file_paths)
+
+    @staticmethod
+    def clear_ignore_list() -> bool:
+        """
+        用途说明：清空整个查重忽略清单，使被忽略的文件重新参与查重展示。
+        返回值说明：bool: 是否成功。
+        """
+        return DBOperations.clear_duplicate_ignores()

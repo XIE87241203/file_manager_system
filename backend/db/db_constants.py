@@ -3,7 +3,7 @@ class DBConstants:
     用途：数据库表名及列名常量类，统一管理所有数据库结构相关的硬编码字符串
     """
 
-    DB_VERSION: int = 32  # 当前数据库版本，升级至 32 以补充相册排序与人脸文件复合索引
+    DB_VERSION: int = 33  # 当前数据库版本，升级至 33 以新增查重忽略清单表
 
     class VersionInfo:
         """用途：version_info 表相关的常量"""
@@ -111,6 +111,12 @@ class DBConstants:
         COL_FILE_PATH: str = 'file_path'            # 修改：使用 file_path 关联
         COL_SIMILARITY_TYPE: str = 'similarity_type' # 相似类型：md5, hash
         COL_SIMILARITY_RATE: str = 'similarity_rate' # 相似率：0.0-1.0
+
+    class DuplicateIgnoreList:
+        """用途：duplicate_ignore_list 表相关的常量（查重忽略清单，持久保存被忽略的文件路径）"""
+        TABLE_NAME: str = 'duplicate_ignore_list'
+        COL_FILE_PATH: str = 'file_path'
+        COL_ADD_TIME: str = 'add_time'
 
     class AlreadyEnteredFile:
         """用途：already_entered_file 表相关的常量（原 ignore_file）"""

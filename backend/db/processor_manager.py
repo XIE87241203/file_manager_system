@@ -3,6 +3,7 @@ from backend.db.processor.album_favorite_processor import AlbumFavoriteProcessor
 from backend.db.processor.album_user_category_processor import AlbumUserCategoryProcessor
 from backend.db.processor.batch_check_processor import BatchCheckProcessor
 from backend.db.processor.duplicate_group_processor import DuplicateGroupProcessor
+from backend.db.processor.duplicate_ignore_processor import DuplicateIgnoreProcessor
 from backend.db.processor.face_data_processor import FaceDataProcessor
 from backend.db.processor.face_people_processor import FacePeopleProcessor
 from backend.db.processor.file_index_processor import FileIndexProcessor
@@ -47,6 +48,7 @@ class ProcessorManager:
         self.video_feature_processor: VideoFeatureProcessor = VideoFeatureProcessor()
         self.image_feature_processor: ImageFeatureProcessor = ImageFeatureProcessor()
         self.duplicate_group_processor: DuplicateGroupProcessor = DuplicateGroupProcessor()
+        self.duplicate_ignore_processor: DuplicateIgnoreProcessor = DuplicateIgnoreProcessor()
         self.face_data_processor: FaceDataProcessor = FaceDataProcessor()
         self.face_people_processor: FacePeopleProcessor = FacePeopleProcessor()
         self.already_entered_file_processor: AlreadyEnteredFileProcessor = AlreadyEnteredFileProcessor()
