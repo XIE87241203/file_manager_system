@@ -15,7 +15,9 @@ const State = {
         quick_view_thumbnail: false,
         auto_refresh_enabled: false,
         auto_refresh_time: "04:00",
-        auto_duplicate_check_enabled: false
+        auto_duplicate_check_enabled: false,
+        file_entry_enabled: false,
+        organize_enabled: false
     },
     duplicateCheck: {
         image_threshold: 8,
@@ -93,6 +95,7 @@ const UIController = {
             { btn: 'tab-file-entry', content: 'content-file-entry' },
             { btn: 'tab-dup-check', content: 'content-dup-check' },
             { btn: 'tab-maintenance', content: 'content-maintenance' },
+            { btn: 'tab-more', content: 'content-more' },
             { btn: 'tab-log', content: 'content-log' },
             { btn: 'tab-account', content: 'content-account' },
             { btn: 'tab-user', content: 'content-user' }
@@ -472,6 +475,9 @@ const UIController = {
         document.getElementById('auto-refresh-enabled').checked = repo.auto_refresh_enabled || false;
         document.getElementById('auto-refresh-time').value = repo.auto_refresh_time || "04:00";
         document.getElementById('auto-duplicate-check-enabled').checked = repo.auto_duplicate_check_enabled || false;
+        // 可选模块开关：配置缺省视为关闭，避免旧仓库配置报错
+        document.getElementById('file-entry-enabled').checked = repo.file_entry_enabled || false;
+        document.getElementById('organize-enabled').checked = repo.organize_enabled || false;
         this.renderRepositoryList();
     },
 
@@ -1091,6 +1097,10 @@ const App = {
         fr.auto_refresh_enabled = document.getElementById('auto-refresh-enabled').checked;
         fr.auto_refresh_time = document.getElementById('auto-refresh-time').value;
         fr.auto_duplicate_check_enabled = document.getElementById('auto-duplicate-check-enabled').checked;
+
+        // 可选模块开关：勾选保存后首页才显示对应分组
+        fr.file_entry_enabled = document.getElementById('file-entry-enabled').checked;
+        fr.organize_enabled = document.getElementById('organize-enabled').checked;
 
         if (fr.scan_suffixes.length === 0) {
             Toast.show(I18nManager.t('setting.repo.scan_suffixes_empty'));

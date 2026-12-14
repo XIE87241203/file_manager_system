@@ -17,6 +17,7 @@
 | 部署、端口、日志、故障 | [09-运维部署与故障排查](wiki/09-运维部署与故障排查.md) | `Dockerfile`、`config.py` |
 | 版本与更新日志 | [10-版本变更记录](wiki/10-版本变更记录.md) | `config.py`、`backend/system/` |
 | 首页新手引导、引导弹窗顺序 | [11-新手引导](wiki/11-新手引导.md) | `backend/onboarding/`、`frontend/common/onboarding/` |
+| 模块开关、首页分组显隐 | [12-模块开关与首页可见性](wiki/12-模块开关与首页可见性.md) | `backend/setting/setting_models.py`、`frontend/home/home.js`、`frontend/setting/setting.js` |
 
 ## 机器索引
 

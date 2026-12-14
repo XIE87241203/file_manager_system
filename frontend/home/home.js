@@ -9,7 +9,9 @@ const HomeState = {
     currentRepoPermission: '', // 当前仓库权限：admin/member
     isAdmin: false, // 当前用户是否系统管理员
     canViewChangelog: false, // 是否为系统管理员或任一仓库管理员
-    appVersion: '' // 已获取的应用版本号，语言切换时用于重新渲染版本文案
+    appVersion: '', // 已获取的应用版本号，语言切换时用于重新渲染版本文案
+    // 可选模块开关：默认全部关闭，读取失败也保持关闭，避免误显示未启用的模块
+    moduleFlags: { file_entry: false, organize: false }
 };
 
 // --- UI 控制模块 ---
@@ -185,12 +187,17 @@ const UIController = {
     applyMenuPermissions() {
         const isMember = HomeState.currentRepoPermission === 'member';
         const hasRepo = HomeState.currentRepoId > 0;
+        const flags = HomeState.moduleFlags;
         const toggle = (id, hidden) => {
             const element = document.getElementById(id);
             if (element) element.classList.toggle('hidden', hidden);
         };
-        ['group-file-entry-title', 'group-file-entry-grid', 'group-organize-title', 'group-organize-grid',
-            'group-file-manage-title', 'group-file-manage-grid'].forEach(id => toggle(id, isMember));
+        // 文件管理分组按权限显示；录入管理与整理文件还需仓库配置中勾选开启
+        ['group-file-manage-title', 'group-file-manage-grid'].forEach(id => toggle(id, isMember));
+        const hideFileEntry = isMember || !flags.file_entry;
+        ['group-file-entry-title', 'group-file-entry-grid'].forEach(id => toggle(id, hideFileEntry));
+        const hideOrganize = isMember || !flags.organize;
+        ['group-organize-title', 'group-organize-grid'].forEach(id => toggle(id, hideOrganize));
         toggle('menu-album-setting', isMember);
         toggle('menu-album-browse', !hasRepo);
         toggle('group-album-title', !hasRepo);
@@ -541,6 +548,7 @@ const App = {
                         UIController.buildRepoSelector(HomeState.repos, currentId, HomeState.isAdmin);
                         this.bindRepoSelector();
                         UIController.applyMenuPermissions();
+                        this.loadModuleFlags(currentId);
                         // 更新日志若自动弹出，等它关闭后再检查新手引导，避免两个弹窗叠加
                         HomeChangelog.checkAuto(() => this.startOnboardingGuide());
                         if (currentId > 0 && HomeState.currentRepoPermission !== 'member') this.loadRepoStats();
@@ -549,6 +557,39 @@ const App = {
                 );
             },
             (msg) => console.error('Failed to load current user:', msg)
+        );
+    },
+
+    /**
+     * @description 用途说明：读取当前仓库的可选模块开关，控制录入管理与整理文件分组的显示；成员与读取失败均按关闭处理。
+     * @param {number} repoId - 入参说明：当前仓库 ID，<=0 时不请求。
+     * @returns {void} - 返回值说明：无
+     */
+    loadModuleFlags(repoId) {
+        const resetFlags = () => {
+            HomeState.moduleFlags = { file_entry: false, organize: false };
+        };
+        // 成员看不到这两个模块，也无需请求仓库配置（该接口仅仓库管理员可用）
+        if (repoId <= 0 || HomeState.currentRepoPermission === 'member') {
+            resetFlags();
+            UIController.applyMenuPermissions();
+            return;
+        }
+        RepositoryRequest.getConfig(repoId,
+            (config) => {
+                // 请求期间切换了仓库时丢弃旧结果
+                if (repoId !== HomeState.currentRepoId) return;
+                HomeState.moduleFlags = {
+                    file_entry: Boolean(config && config.file_entry_enabled),
+                    organize: Boolean(config && config.organize_enabled)
+                };
+                UIController.applyMenuPermissions();
+            },
+            (msg) => {
+                console.error('Failed to load module flags:', msg);
+                resetFlags();
+                UIController.applyMenuPermissions();
+            }
         );
     },
 
@@ -591,7 +632,10 @@ const App = {
         const repo = HomeState.repos.find(r => r.id === id);
         HomeState.currentRepoPermission = repo ? repo.permission : '';
         Toast.show(I18nManager.t('repo.switch_success', { name: repo ? repo.name : '' }));
+        // 切换仓库时先按关闭处理，等新仓库配置返回后再显示对应模块
+        HomeState.moduleFlags = { file_entry: false, organize: false };
         UIController.applyMenuPermissions();
+        this.loadModuleFlags(id);
         if (HomeState.currentRepoPermission !== 'member') this.loadRepoStats();
     },
 

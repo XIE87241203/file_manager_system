@@ -497,6 +497,7 @@ const I18nEn = {
             "file_entry": "File Entry Management",
             "dup_check": "Duplicate Check",
             "maintenance": "Data Maintenance",
+            "more": "More Features",
             "log": "Log Management",
             "account": "Account & System",
             "user": "User Management"
@@ -572,6 +573,14 @@ const I18nEn = {
             "clear_video": "Video Features",
             "clear_video_desc": "Clear all extracted video fingerprints; they will be re-extracted next scan.",
             "clear_btn": "Clear"
+        },
+        "more": {
+            "title": "Optional Modules",
+            "hint": "Tick the modules you need and click Save in the top-right corner; they appear on the home page. Untick and save to hide them again — entered filenames and organize records are kept, and ticking them again restores access. These switches apply to the current repository only.",
+            "file_entry": "File Entry Management",
+            "file_entry_desc": "Keeps track of filenames that have not been entered yet. Save the names you are about to process into the Pending Filenames library, check in one batch which names already exist in the repository, then enter them; entered names stay in the Entered Filenames library for reference and to avoid duplicates. Leave it off if you do not use this workflow.",
+            "organize": "Organize Files",
+            "organize_desc": "Renames and tidies files in a chosen folder. Set the source folder, the organized folder and the renaming rules in Organize Settings, then confirm the suggested name for each file; on save the file is renamed and moved into the organized folder. Every organize action is recorded and can be reviewed or exported."
         },
         "log": {
             "title": "Log Management",

@@ -24,6 +24,7 @@
         <button id="tab-file-entry" class="tab-btn" data-i18n="setting.tabs.file_entry"></button>
         <button id="tab-dup-check" class="tab-btn" data-i18n="setting.tabs.dup_check"></button>
         <button id="tab-maintenance" class="tab-btn" data-i18n="setting.tabs.maintenance"></button>
+        <button id="tab-more" class="tab-btn" data-i18n="setting.tabs.more"></button>
         <button id="tab-log" class="tab-btn" data-i18n="setting.tabs.log"></button>
         <button id="tab-account" class="tab-btn" data-i18n="setting.tabs.account"></button>
         <button id="tab-user" class="tab-btn hidden" data-i18n="setting.tabs.user"></button>
@@ -229,6 +230,32 @@
                         <button id="clear-video-btn" class="btn-danger" data-i18n="setting.maintenance.clear_btn"></button>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 更多功能分页：可选模块开关，勾选保存后首页才显示对应入口 -->
+    <div id="content-more" class="tab-content">
+        <div class="settings-grid">
+            <div class="full-width">
+                <h3 class="mt-0" data-i18n="setting.more.title"></h3>
+                <p class="form-hint mb-20" data-i18n="setting.more.hint"></p>
+            </div>
+
+            <div class="full-width">
+                <div class="checkbox-item">
+                    <input type="checkbox" id="file-entry-enabled" class="checkbox-field">
+                    <label class="label-text" for="file-entry-enabled" data-i18n="setting.more.file_entry"></label>
+                </div>
+                <small class="form-hint" data-i18n="setting.more.file_entry_desc"></small>
+            </div>
+
+            <div class="full-width">
+                <div class="checkbox-item">
+                    <input type="checkbox" id="organize-enabled" class="checkbox-field">
+                    <label class="label-text" for="organize-enabled" data-i18n="setting.more.organize"></label>
+                </div>
+                <small class="form-hint" data-i18n="setting.more.organize_desc"></small>
             </div>
         </div>
     </div>

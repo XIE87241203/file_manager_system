@@ -37,6 +37,9 @@ class FileRepositorySettings:
     auto_refresh_enabled: bool = False  # 是否启用自动刷新
     auto_refresh_time: str = "04:00"  # 自动刷新时间 (HH:mm)
     auto_duplicate_check_enabled: bool = False  # 自动刷新完成后是否执行自动新增查重
+    # 可选模块开关：关闭时首页隐藏对应入口，已有数据保留，默认关闭
+    file_entry_enabled: bool = False  # 文件录入管理模块
+    organize_enabled: bool = False  # 整理文件模块
 
 @dataclass
 class DuplicateCheckSettings:

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "verified_commit": "f93608d",
+  "verified_commit": "8654fe5",
   "counts": {
     "backend_py": 151,
     "frontend_js": 59,
@@ -8,7 +8,7 @@
     "frontend_css": 30,
     "api_routes": 113,
     "backend_i18n_keys": 753,
-    "frontend_i18n_keys": 858,
+    "frontend_i18n_keys": 866,
     "db_version": 33
   },
   "modules": [

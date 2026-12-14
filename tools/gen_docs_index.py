@@ -388,7 +388,7 @@ def front_matter_stale(commit: str) -> List[str]:
         base: str = match.group(1)
         if base == commit or base == 'unknown' or commit == 'unknown':
             continue
-        sources: List[str] = re.findall(r'^\s+-\s+(backend/|frontend/|config\.py|requirements\.txt)\S*', text, flags=re.MULTILINE)
+        sources: List[str] = re.findall(r'^\s+-\s+((?:backend/|frontend/|config\.py|requirements\.txt)\S*)', text, flags=re.MULTILINE)
         if not sources:
             continue
         try:
