@@ -1,6 +1,28 @@
 {
   "entries": [
     {
+      "version": "1.1.12",
+      "date": "2026-12-29",
+      "highlights": [
+        {
+          "zh": "视频查重改为两阶段判定：先用文件路径与 MD5 完成 MD5 和规范化文件名比对，命中即入组且不再抽帧；只有两者都未命中才进入帧指纹比对。视频打不开、算不出时长或抽不到有效帧时也会建占位组，后续仍可凭 MD5 或文件名判重，不再被跳过。",
+          "en": "Video duplicate detection now uses two-stage matching: MD5 and normalized filename checks run first using only path and MD5, and a hit joins the group without extracting any frames; frame fingerprinting runs only when both miss. Videos that cannot be opened or have no usable frames still get a placeholder group, so they can be matched later by MD5 or filename instead of being skipped."
+        },
+        {
+          "zh": "视频特征改为批量预取与任务级共享缓存：按 500 个 MD5 分批查询特征库，缓存对象与分组结果共享引用，消除帧查重阶段逐文件单条查库，让增量查重与大库比对更顺畅，内存增量极小。",
+          "en": "Video features are now preloaded in batches with a task-level shared cache: feature lookups run in chunks of 500 MD5s and share objects with grouping results, removing per-file single-row queries during frame matching and making incremental checks on large libraries smoother with minimal extra memory."
+        },
+        {
+          "zh": "新增抽帧缩放优化，默认把抽到的帧按最长边等比缩放到 512 像素再计算感知哈希，4K 视频单帧哈希计算约提速 7.5 倍，更适合双核 CPU 的 NAS。系统设置「查重设置」新增「抽帧缩放尺寸 (最长边像素)」及说明，可按需在 64-2048 之间调整。",
+          "en": "Added frame downscaling before perceptual hashing: sampled frames are resized proportionally to a 512 px longest edge by default, cutting 4K frame hash time by about 7.5x on dual-core NAS CPUs. Duplicate Check Settings now includes a Frame Resize Size option (64-2048 px) with an explanation."
+        }
+      ],
+      "rebuild_index_notice": {
+        "zh": "本次升级无需升级数据库，也无需重建文件索引，更新并重启服务即可。抽帧缩放尺寸仅影响新分析的视频，已缓存的视频特征仍可正常比对；若希望全库按 512 像素统一重建特征，可在系统设置中清空视频特征库后重新执行一次全量查重。日常使用建议优先执行增量查重。",
+        "en": "This update requires no database upgrade and no file index rebuild; simply update and restart the service. The frame resize size affects newly analyzed videos only, while cached video features still compare normally. To rebuild all features uniformly at 512 px, clear the video feature cache in System Settings and run a full duplicate check. Incremental checks are recommended for day-to-day use."
+      }
+    },
+    {
       "version": "1.1.11",
       "date": "2026-12-29",
       "highlights": [
