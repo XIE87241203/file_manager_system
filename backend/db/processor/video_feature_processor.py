@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import List, Optional
 
 from backend.db.db_constants import DBConstants
 from backend.db.processor.base_db_processor import BaseDBProcessor
@@ -46,6 +46,22 @@ class VideoFeatureProcessor(BaseDBProcessor):
         if row:
             return VideoFeatureDBModel(**row)
         return None
+
+    def get_features_by_md5s(self, file_md5s: List[str]) -> List[VideoFeatureDBModel]:
+        """
+        用途说明：根据 MD5 列表批量获取视频特征信息（单次连接查询，避免逐条查询的连接开销）。
+        入参说明：file_md5s (List[str]): 文件 MD5 值列表，调用方应控制单批数量（建议 <= 500）。
+        返回值说明：List[VideoFeatureDBModel]: 命中的视频特征对象列表，未命中的 MD5 不返回。
+        """
+        if not file_md5s:
+            return []
+        placeholders: str = ','.join(['?'] * len(file_md5s))
+        query: str = (
+            f"SELECT * FROM {DBConstants.VideoFeature.TABLE_NAME} "
+            f"WHERE {DBConstants.VideoFeature.COL_FILE_MD5} IN ({placeholders})"
+        )
+        rows: List[dict] = self._execute(query, tuple(file_md5s), is_query=True)
+        return [VideoFeatureDBModel(**row) for row in rows]
 
     @staticmethod
     def clear_video_features() -> bool:

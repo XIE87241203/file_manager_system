@@ -777,7 +777,7 @@
       "path": "backend/db/db_operations.py",
       "module": "backend/db",
       "role": "service",
-      "lines": 837,
+      "lines": 846,
       "symbols": [
         "DBOperations:31"
       ],
@@ -1012,7 +1012,7 @@
       "path": "backend/db/processor/video_feature_processor.py",
       "module": "backend/db",
       "role": "processor",
-      "lines": 58,
+      "lines": 74,
       "symbols": [
         "VideoFeatureProcessor:8"
       ],
@@ -1314,7 +1314,7 @@
       "path": "backend/file_repository/duplicate_check/checker/video/utils/video_analyzer.py",
       "module": "backend/file_repository",
       "role": "service",
-      "lines": 224,
+      "lines": 235,
       "symbols": [
         "VideoAnalyzer:22"
       ],
@@ -1338,10 +1338,10 @@
       "path": "backend/file_repository/duplicate_check/checker/video/utils/video_similarity_Tree.py",
       "module": "backend/file_repository",
       "role": "service",
-      "lines": 289,
+      "lines": 385,
       "symbols": [
-        "VideoSimilarityNode:22",
-        "VideoSimilarityTree:35"
+        "VideoSimilarityNode:23",
+        "VideoSimilarityTree:36"
       ],
       "routes": [],
       "api_urls": [],
@@ -1351,9 +1351,9 @@
       "path": "backend/file_repository/duplicate_check/checker/video/video_checker.py",
       "module": "backend/file_repository",
       "role": "service",
-      "lines": 101,
+      "lines": 131,
       "symbols": [
-        "VideoChecker:15"
+        "VideoChecker:17"
       ],
       "routes": [],
       "api_urls": [],
@@ -1363,7 +1363,7 @@
       "path": "backend/file_repository/duplicate_check/duplicate_check_helper.py",
       "module": "backend/file_repository",
       "role": "helper",
-      "lines": 80,
+      "lines": 82,
       "symbols": [
         "DuplicateCheckHelper:12"
       ],

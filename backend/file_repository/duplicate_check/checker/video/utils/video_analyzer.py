@@ -5,7 +5,7 @@
 """
 import os
 import threading
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 import cv2
 import imagehash
@@ -142,7 +142,8 @@ class VideoAnalyzer:
 
     def create_video_info(self, video_path: str, interval_seconds: int, backwards: bool = False,
                           file_index: Optional[FileIndexDBModel] = None,
-                          max_frames: int = -1) -> Optional[VideoFileInfoResult]:
+                          max_frames: int = -1,
+                          feature_cache: Optional[Dict[str, Optional[VideoFeatureDBModel]]] = None) -> Optional[VideoFileInfoResult]:
         """
         用途：根据视频路径生成 VideoInfoCache 对象。
 
@@ -154,6 +155,8 @@ class VideoAnalyzer:
               传入时直接复用，避免按路径重复查库。
             - max_frames (int): 最大抽帧数量，-1 表示不限（仅对新分析的视频生效，
               已缓存特征沿用生成时的序列）。
+            - feature_cache (Optional[Dict[str, Optional[VideoFeatureDBModel]]]): 任务级共享特征缓存，
+              命中时直接复用其中的对象（None 表示已预取确认无特征），避免逐文件单条查库。
 
         返回值说明：
             - Optional[VideoInfoCache]: 视频信息对象。
@@ -170,8 +173,14 @@ class VideoAnalyzer:
             if file_idx is None:
                 return None
 
-            # 2. 尝试从特征库获取 (VideoFeature) - 避免不必要的视频打开操作
-            video_feature = DBOperations.get_video_features_by_md5(file_idx.file_md5)
+            # 2. 优先命中任务级共享特征缓存（None 表示已批量查库确认无特征），否则单条查特征库
+            md5: str = file_idx.file_md5
+            if feature_cache is not None and md5 in feature_cache:
+                video_feature = feature_cache[md5]
+            else:
+                video_feature = DBOperations.get_video_features_by_md5(md5)
+                if feature_cache is not None:
+                    feature_cache[md5] = video_feature
 
             if video_feature and video_feature.video_hashes:
                 LogUtils.info(t('dup_video_feature_matched', path=video_path))
@@ -210,8 +219,10 @@ class VideoAnalyzer:
                     video_feature.video_hashes = video_hashes_str
                     video_feature.duration = duration
 
-                # 4. 持久化
+                # 4. 持久化并写回共享缓存，避免同 MD5 的其他路径重复查库或重抽帧
                 DBOperations.add_video_features(video_feature)
+                if feature_cache is not None:
+                    feature_cache[md5] = video_feature
                 return VideoFileInfoResult(
                     file_index=file_idx,
                     video_feature=video_feature

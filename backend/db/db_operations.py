@@ -509,6 +509,15 @@ class DBOperations:
         return processor_manager.video_feature_processor.get_feature_by_md5(md5)
 
     @staticmethod
+    def get_video_features_by_md5s(md5s: List[str]) -> List[VideoFeatureDBModel]:
+        """
+        用途说明：根据 MD5 列表批量获取视频感知特征（单次连接查询）。
+        入参说明：md5s (List[str]): 文件 MD5 值列表，单批建议 <= 500。
+        返回值说明：List[VideoFeatureDBModel]: 命中的视频特征模型列表。
+        """
+        return processor_manager.video_feature_processor.get_features_by_md5s(md5s)
+
+    @staticmethod
     def clear_video_features() -> bool:
         """
         用途说明：清空视频特征库。

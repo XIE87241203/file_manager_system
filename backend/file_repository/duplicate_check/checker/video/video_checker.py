@@ -1,14 +1,16 @@
-from typing import List
+from typing import Dict, List, Optional
 
 from backend.common.i18n_utils import t
 from backend.common.log_utils import LogUtils
 from backend.common.utils import Utils
+from backend.db.db_operations import DBOperations
 from backend.file_repository.duplicate_check.checker.base_checker import BaseDuplicateChecker
 from backend.file_repository.duplicate_check.checker.video.utils.video_analyzer import VideoAnalyzer
 from backend.file_repository.duplicate_check.checker.video.utils.video_similarity_Tree import \
     VideoSimilarityTree
 from backend.model.db.duplicate_group_db_model import DuplicateGroupDBModel, DuplicateFileDBModel
 from backend.model.db.file_index_db_model import FileIndexDBModel
+from backend.model.db.video_feature_db_model import VideoFeatureDBModel
 from backend.model.video_file_info_result import VideoFileInfoResult
 
 
@@ -35,6 +37,9 @@ class VideoChecker(BaseDuplicateChecker):
         # 获取 VideoAnalyzer 单例
         self.analyzer: VideoAnalyzer = VideoAnalyzer()
 
+        # 任务级共享特征缓存（MD5 -> 特征对象或 None），随检查器销毁，不挂在 VideoAnalyzer 单例上
+        self._feature_cache: Dict[str, Optional[VideoFeatureDBModel]] = {}
+
         # 初始化相似度树，用于管理视频分组
         self.tree: VideoSimilarityTree = VideoSimilarityTree(
             self.analyzer,
@@ -44,8 +49,33 @@ class VideoChecker(BaseDuplicateChecker):
             max_duration_diff_ratio=max_duration_diff_ratio,
             backwards=backwards,
             max_frames=max_frames,
-            filename_ignore_strings=filename_ignore_strings
+            filename_ignore_strings=filename_ignore_strings,
+            feature_cache=self._feature_cache
         )
+
+    def preload_features(self, file_infos: List[FileIndexDBModel]) -> None:
+        """
+        用途说明：按批预取视频感知特征到任务级共享缓存（单次连接查询一批 MD5），
+        消除帧查重阶段逐文件单条查库的连接开销；未命中的 MD5 写入 None 占位防止重复查库。
+        入参说明：file_infos (List[FileIndexDBModel]): 本批待录入的文件索引列表（内部自动过滤非视频）。
+        返回值说明：无
+        """
+        pending_md5s: List[str] = []
+        seen: set = set()
+        for info in file_infos:
+            md5: str = info.file_md5
+            if md5 and md5 not in self._feature_cache and md5 not in seen \
+                    and Utils.is_video_file(info.file_path):
+                seen.add(md5)
+                pending_md5s.append(md5)
+
+        batch_size: int = 500
+        for start in range(0, len(pending_md5s), batch_size):
+            chunk: List[str] = pending_md5s[start:start + batch_size]
+            features: List[VideoFeatureDBModel] = DBOperations.get_video_features_by_md5s(chunk)
+            found_map: Dict[str, VideoFeatureDBModel] = {f.file_md5: f for f in features}
+            for md5 in chunk:
+                self._feature_cache[md5] = found_map.get(md5)
 
     def add_file(self, file_info: FileIndexDBModel) -> None:
         """
