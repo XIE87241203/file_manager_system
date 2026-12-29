@@ -287,6 +287,7 @@ TRANSLATIONS = {
     "dup_video_no_valid_hashes": "Failed to generate any valid hashes for video {path}.",
     "dup_video_process_error": "Exception occurred while processing video {path}: {error}",
     "dup_video_md5_matched": "Video MD5 match successful: {name}",
+    "dup_video_filename_matched": "Video filename match successful: {name}",
     "dup_video_fingerprint_matched": "Video fingerprint match successful: {name} -> Group {representative} (Similarity: {similarity})",
     "dup_video_parse_hash_error": "Error parsing video hash sequence: {error}",
     "dup_ignore_log": "User {user} ignored {count} duplicate result files",

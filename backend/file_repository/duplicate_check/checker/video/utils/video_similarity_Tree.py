@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+import os
+import re
 from dataclasses import dataclass
 from typing import List, Dict, Optional
 
@@ -38,7 +40,7 @@ class VideoSimilarityTree:
     def __init__(self, video_analyzer: VideoAnalyzer, frame_similar_distance: int = 5,
                  frame_similarity_rate: float = 0.7, interval_seconds: int = 30,
                  max_duration_diff_ratio: float = 0.6, backwards: bool = False,
-                 max_frames: int = -1):
+                 max_frames: int = -1, filename_ignore_strings: str = ""):
         """
         用途说明：初始化视频相似性树配置。
         入参说明：
@@ -49,6 +51,7 @@ class VideoSimilarityTree:
             max_duration_diff_ratio (float): 最大时长比例阈值。
             backwards (bool): 是否从视频结尾倒序生成特征。
             max_frames (int): 单个视频最大抽帧数量，-1 表示不限。
+            filename_ignore_strings (str): 文件名查重忽略字符串，逗号分隔（兼容中英文逗号）。
         返回值说明：无
         """
         # self.video_groups 存储的是相似组列表。
@@ -59,6 +62,10 @@ class VideoSimilarityTree:
         # 性能优化：缓存视频详情（路径 -> VideoFileInfoResult），
         # 避免每次归类/汇总时对组代表重复查库（原实现为 O(视频数×分组数) 次数据库查询）
         self._video_info_cache: Dict[str, VideoFileInfoResult] = {}
+        # 文件名查重：忽略字符串与「规范化文件名 -> 所属组」映射，
+        # 每次查重任务内重建（不落库），value 指向组对象本身以容忍组代表更换
+        self._ignore_tokens: List[str] = self._parse_ignore_tokens(filename_ignore_strings)
+        self._name_groups: Dict[str, List[VideoSimilarityNode]] = {}
 
         self.frame_similar_distance: int = frame_similar_distance
         self.frame_similarity_rate: float = frame_similarity_rate
@@ -67,6 +74,49 @@ class VideoSimilarityTree:
         self.backwards: bool = backwards
         self.max_frames: int = max_frames
         self.video_analyzer: VideoAnalyzer = video_analyzer
+
+    @staticmethod
+    def _parse_ignore_tokens(raw: str) -> List[str]:
+        """
+        用途说明：解析逗号分隔的文件名忽略字符串，兼容中英文逗号，忽略大小写并去重。
+        入参说明：
+            raw (str): 用户配置的原始字符串。
+        返回值说明：
+            List[str]: 去空白、转小写后的忽略词列表。
+        """
+        if not isinstance(raw, str) or not raw:
+            return []
+        tokens: List[str] = []
+        for item in re.split(r'[,，]', raw.lower()):
+            token: str = item.strip()
+            if token and token not in tokens:
+                tokens.append(token)
+        return tokens
+
+    def normalize_video_name(self, file_path: str) -> str:
+        """
+        用途说明：规范化视频文件名用于文件名查重。
+        先去扩展名并转小写，再字面移除忽略字符串，最后把所有符号与下划线统一替换为 '-' 并合并连续符号。
+        入参说明：
+            file_path (str): 视频文件路径。
+        返回值说明：
+            str: 规范化后的文件名；若结果为空则返回空串（调用方应跳过文件名规则）。
+        """
+        stem: str = os.path.splitext(os.path.basename(file_path))[0].lower()
+        for token in self._ignore_tokens:
+            stem = stem.replace(token, '')
+        return re.sub(r'[\W_]+', '-', stem).strip('-')
+
+    def _register_name_group(self, normalized_name: str, group: List[VideoSimilarityNode]) -> None:
+        """
+        用途说明：登记「规范化文件名 -> 组」映射，保留首次映射避免同名视频被拆散。
+        入参说明：
+            normalized_name (str): 规范化后的文件名，为空时跳过。
+            group (List[VideoSimilarityNode]): 该视频所属组的列表对象。
+        返回值说明：无
+        """
+        if normalized_name:
+            self._name_groups.setdefault(normalized_name, group)
 
     def add_video(self, video_path: str, file_index: Optional[FileIndexDBModel] = None) -> None:
         """
@@ -121,16 +171,45 @@ class VideoSimilarityTree:
         current_hashes: List[imagehash.ImageHash] = self._get_or_parse_hashes(video_info)
         current_path: str = video_info.file_index.file_path
         current_md5: str = video_info.file_index.file_md5
+        current_name: str = self.normalize_video_name(current_path)
 
         if not current_hashes:
             # 异常情况处理：作为独立组，第一个入组 similarity 默认为 0.0
-            self.video_groups.append([VideoSimilarityNode(
+            standalone_group: List[VideoSimilarityNode] = [VideoSimilarityNode(
                 path=current_path, 
                 similarity_type=SimilarityType.VIDEO_FEATURE, 
                 similarity=0.0
-            )])
+            )]
+            self.video_groups.append(standalone_group)
+            self._register_name_group(current_name, standalone_group)
             return
 
+        # 1. 优先进行 MD5 比对（与各组代表视频比对，保持原有语义）
+        for group in self.video_groups:
+            representative: Optional[VideoFileInfoResult] = self._get_video_info(group[0].path)
+            if representative and current_md5 and current_md5 == representative.file_index.file_md5:
+                LogUtils.info(t('dup_video_md5_matched', name=Utils.get_filename(current_path)))
+                group.append(VideoSimilarityNode(
+                    path=current_path,
+                    similarity_type=SimilarityType.MD5,
+                    similarity=1.0  # MD5 匹配时，与代表视频完全一致
+                ))
+                self._register_name_group(current_name, group)
+                return
+
+        # 2. 规范化文件名命中：直接并入映射指向的组，标记为 FILENAME 并跳过时长与帧指纹比对
+        if current_name:
+            named_group: Optional[List[VideoSimilarityNode]] = self._name_groups.get(current_name)
+            if named_group is not None:
+                LogUtils.info(t('dup_video_filename_matched', name=Utils.get_filename(current_path)))
+                named_group.append(VideoSimilarityNode(
+                    path=current_path,
+                    similarity_type=SimilarityType.FILENAME,
+                    similarity=1.0
+                ))
+                return
+
+        # 3. 时长过滤 + 指纹比对
         for group in self.video_groups:
             # 每一组的第一个元素约定为该组最长的视频（代表视频）
             representative_path: str = group[0].path
@@ -139,18 +218,7 @@ class VideoSimilarityTree:
             if not representative:
                 continue
 
-            # 1. 优先进行 MD5 比对
-            if current_md5 and current_md5 == representative.file_index.file_md5:
-                LogUtils.info(t('dup_video_md5_matched', name=Utils.get_filename(current_path)))
-                node: VideoSimilarityNode = VideoSimilarityNode(
-                    path=current_path,
-                    similarity_type=SimilarityType.MD5,
-                    similarity=1.0  # MD5 匹配时，与代表视频完全一致
-                )
-                group.append(node)
-                return
-
-            # 2. 快速时长过滤
+            # 快速时长过滤
             if self.max_duration_diff_ratio > 0:
                 d1: float = video_info.video_feature.duration
                 d2: float = representative.video_feature.duration
@@ -159,7 +227,7 @@ class VideoSimilarityTree:
                     if max_d > 0 and (min_d / max_d) < self.max_duration_diff_ratio:
                         continue
 
-            # 3. 指纹比对
+            # 指纹比对
             rep_hashes: List[imagehash.ImageHash] = self._get_or_parse_hashes(representative)
             similarity: float = VideoComparisonUtil.calculate_max_similarity(
                 current_hashes, rep_hashes, self.frame_similar_distance
@@ -185,14 +253,17 @@ class VideoSimilarityTree:
                     group.insert(0, node)
                 else:
                     group.append(node)
+                self._register_name_group(current_name, group)
                 return
 
         # 无匹配组，作为新组的代表，第一个入组 similarity 默认为 0.0
-        self.video_groups.append([VideoSimilarityNode(
+        new_group: List[VideoSimilarityNode] = [VideoSimilarityNode(
             path=current_path, 
             similarity_type=SimilarityType.VIDEO_FEATURE, 
             similarity=0.0
-        )])
+        )]
+        self.video_groups.append(new_group)
+        self._register_name_group(current_name, new_group)
 
     def get_similar_video_groups(self, min_group_size: int = 2) -> List[List[VideoFileInfoResult]]:
         """

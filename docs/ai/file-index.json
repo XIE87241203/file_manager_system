@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "verified_commit": "8654fe5",
+  "verified_commit": "fc985f7",
   "files": [
     {
       "path": "backend/album/album_routes.py",
@@ -705,7 +705,7 @@
       "path": "backend/common/similarity_type.py",
       "module": "backend/common",
       "role": "shared",
-      "lines": 8,
+      "lines": 9,
       "symbols": [
         "SimilarityType:1"
       ],
@@ -1338,10 +1338,10 @@
       "path": "backend/file_repository/duplicate_check/checker/video/utils/video_similarity_Tree.py",
       "module": "backend/file_repository",
       "role": "service",
-      "lines": 218,
+      "lines": 289,
       "symbols": [
-        "VideoSimilarityNode:20",
-        "VideoSimilarityTree:33"
+        "VideoSimilarityNode:22",
+        "VideoSimilarityTree:35"
       ],
       "routes": [],
       "api_urls": [],
@@ -1351,7 +1351,7 @@
       "path": "backend/file_repository/duplicate_check/checker/video/video_checker.py",
       "module": "backend/file_repository",
       "role": "service",
-      "lines": 99,
+      "lines": 101,
       "symbols": [
         "VideoChecker:15"
       ],
@@ -1363,7 +1363,7 @@
       "path": "backend/file_repository/duplicate_check/duplicate_check_helper.py",
       "module": "backend/file_repository",
       "role": "helper",
-      "lines": 79,
+      "lines": 80,
       "symbols": [
         "DuplicateCheckHelper:12"
       ],
@@ -1952,7 +1952,7 @@
       "path": "backend/i18n/en.py",
       "module": "backend/i18n",
       "role": "i18n",
-      "lines": 798,
+      "lines": 799,
       "symbols": [
         "TRANSLATIONS:1"
       ],
@@ -1964,7 +1964,7 @@
       "path": "backend/i18n/zh.py",
       "module": "backend/i18n",
       "role": "i18n",
-      "lines": 798,
+      "lines": 799,
       "symbols": [
         "TRANSLATIONS:1"
       ],
@@ -2938,15 +2938,15 @@
       "path": "backend/setting/setting_models.py",
       "module": "backend/setting",
       "role": "model",
-      "lines": 100,
+      "lines": 101,
       "symbols": [
         "UserData:13",
         "FileRepositorySettings:25",
         "DuplicateCheckSettings:45",
-        "FileNameEntrySettings:58",
-        "AlbumSettings:65",
-        "LogManagementSettings:82",
-        "AppConfig:91"
+        "FileNameEntrySettings:59",
+        "AlbumSettings:66",
+        "LogManagementSettings:83",
+        "AppConfig:92"
       ],
       "routes": [],
       "api_urls": [],
@@ -3588,7 +3588,7 @@
       "path": "frontend/common/i18n/en.js",
       "module": "frontend/common",
       "role": "i18n",
-      "lines": 901,
+      "lines": 906,
       "symbols": [
         "I18nEn"
       ],
@@ -3612,7 +3612,7 @@
       "path": "frontend/common/i18n/zh.js",
       "module": "frontend/common",
       "role": "i18n",
-      "lines": 901,
+      "lines": 906,
       "symbols": [
         "I18nZh"
       ],
@@ -3910,7 +3910,7 @@
       "path": "frontend/file_repository/duplicate_check/duplicate_check.js",
       "module": "frontend/file_repository",
       "role": "page-script",
-      "lines": 751,
+      "lines": 752,
       "symbols": [
         "State",
         "UIController",
@@ -4162,7 +4162,7 @@
       "path": "frontend/setting/setting.js",
       "module": "frontend/setting",
       "role": "page-script",
-      "lines": 1285,
+      "lines": 1288,
       "symbols": [
         "State",
         "UIController",
@@ -4325,7 +4325,7 @@
       "path": "frontend/file_repository/duplicate_check/duplicate_check.html",
       "module": "frontend/file_repository",
       "role": "page",
-      "lines": 94,
+      "lines": 95,
       "symbols": [],
       "routes": [],
       "api_urls": [],
@@ -4405,7 +4405,7 @@
       "path": "frontend/setting/setting.html",
       "module": "frontend/setting",
       "role": "page",
-      "lines": 445,
+      "lines": 450,
       "symbols": [],
       "routes": [],
       "api_urls": [],

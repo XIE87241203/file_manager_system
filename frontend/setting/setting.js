@@ -26,7 +26,8 @@ const State = {
         video_interval_seconds: 30,
         video_max_duration_diff_ratio: 0.6,
         video_backwards: false,
-        video_max_frames: 60
+        video_max_frames: 60,
+        video_filename_ignore_strings: ""
     },
     fileNameEntry: {
         file_name_link_prefix: ""
@@ -455,6 +456,7 @@ const UIController = {
         document.getElementById('video-max-frames').value = dc.video_max_frames ?? 60;
         document.getElementById('video-max-duration-diff-ratio').value = dc.video_max_duration_diff_ratio;
         document.getElementById('video-backwards').checked = dc.video_backwards || false;
+        document.getElementById('video-filename-ignore-strings').value = dc.video_filename_ignore_strings || '';
     },
 
     /**
@@ -1121,7 +1123,8 @@ const App = {
             video_interval_seconds: parseInt(document.getElementById('video-interval-seconds').value),
             video_max_duration_diff_ratio: parseFloat(document.getElementById('video-max-duration-diff-ratio').value),
             video_backwards: document.getElementById('video-backwards').checked,
-            video_max_frames: maxFrames
+            video_max_frames: maxFrames,
+            video_filename_ignore_strings: document.getElementById('video-filename-ignore-strings').value.trim()
         };
 
         // 3. 采集文件录入配置数据

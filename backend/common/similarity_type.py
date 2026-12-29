@@ -6,3 +6,4 @@ class SimilarityType:
     MD5: str = 'md5'
     HASH: str = 'hash'
     VIDEO_FEATURE: str = 'video_feature'
+    FILENAME: str = 'filename'

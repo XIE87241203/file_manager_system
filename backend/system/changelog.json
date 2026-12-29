@@ -1,6 +1,36 @@
 {
   "entries": [
     {
+      "version": "1.1.11",
+      "date": "2026-12-29",
+      "highlights": [
+        {
+          "zh": "查重结果支持持久化忽略：选中重复文件后点击删除旁的「忽略」按钮并二次确认，即可把该路径加入忽略清单；系统设置的查重设置页可查看并二次确认清空清单，忽略后不再出现在查重结果中。",
+          "en": "Duplicate results now support a persistent ignore list: click the Ignore button next to Delete on selected files and confirm to add their paths; the Duplicate Check section in System Settings lets you clear the list with confirmation. Ignored paths no longer appear in duplicate results."
+        },
+        {
+          "zh": "视频查重在 MD5 之后新增文件名查重：把文件名统一转小写、将所有符号和下划线替换为 - 再进行比对；查重设置可填写「文件名查重忽略字符串」（中英文逗号分隔，如填 LTX 则 sw137_LTX 与 sw137 判为重复），查重页可按「文件名重复」筛选。",
+          "en": "Video duplicate detection now adds a normalized filename check after MD5: names are lowercased and all punctuation and underscores become -, then compared. In Duplicate Check Settings you can enter ignore strings separated by English or Chinese commas (for example LTX makes sw137_LTX and sw137 a duplicate pair), and filter by Filename Match on the duplicate page."
+        },
+        {
+          "zh": "首页新增面向新手的引导：未配置文件目录时提示如何配置，已配置但未建立文件索引时引导建立索引；若有未读更新日志，会等更新日志弹窗关闭后再弹出引导。",
+          "en": "Added a beginner-friendly guide on the Home page: it explains how to configure a folder when none is set, and guides you to build the file index when a folder is configured but not yet indexed. If unread release notes are shown, the guide appears after you close them."
+        },
+        {
+          "zh": "系统设置新增「更多功能」分页：文件录入管理与整理文件默认在首页隐藏，按仓库勾选并保存后才显示，避免不使用的功能干扰首页。",
+          "en": "System Settings now has a More Features tab: File Entry Management and File Organization are hidden on the Home page by default and appear per repository only after you enable and save them."
+        },
+        {
+          "zh": "稳定性与文档同步：异步任务提交失败时回滚状态、扫描复用数据库连接、接口异常信息脱敏；新增项目索引与 Wiki 文档体系，方便后续维护与扩展。",
+          "en": "Stability and documentation updates: async tasks roll back on submission failure, scans reuse database connections, API errors are sanitized, and a new project index and Wiki help keep future maintenance clear."
+        }
+      ],
+      "rebuild_index_notice": {
+        "zh": "本次升级会自动新建查重忽略清单表（数据库升到 33），无需重建文件索引，更新并重启服务即可。要让新的视频文件名查重规则生效，请在系统设置的查重设置中填写忽略字符串并重新执行一次视频查重。",
+        "en": "This update automatically creates the duplicate ignore list table (database version 33). No file index rebuild is required; update and restart the service. To apply the new video filename check, set your ignore strings in Duplicate Check Settings and run a video duplicate check again."
+      }
+    },
+    {
       "version": "1.1.10",
       "date": "2026-12-09",
       "highlights": [

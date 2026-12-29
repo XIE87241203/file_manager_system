@@ -238,7 +238,8 @@ const UIController = {
                             const typeMap = {
                                 'md5': I18nManager.t('duplicate_check.type_md5'),
                                 'hash': I18nManager.t('duplicate_check.type_image'),
-                                'video_feature': I18nManager.t('duplicate_check.type_video')
+                                'video_feature': I18nManager.t('duplicate_check.type_video'),
+                                'filename': I18nManager.t('duplicate_check.type_filename')
                             };
                             const typeStr = typeMap[f.similarity_type] || f.similarity_type;
                             const rateStr = (f.similarity_rate * 100).toFixed(1) + '%';

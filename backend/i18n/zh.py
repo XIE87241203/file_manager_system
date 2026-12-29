@@ -287,6 +287,7 @@ TRANSLATIONS = {
     "dup_video_no_valid_hashes": "未能为视频 {path} 生成任何有效哈希。",
     "dup_video_process_error": "处理视频 {path} 时发生异常: {error}",
     "dup_video_md5_matched": "视频 MD5 匹配成功：{name}",
+    "dup_video_filename_matched": "视频文件名匹配成功：{name}",
     "dup_video_fingerprint_matched": "视频指纹匹配成功：{name} -> 组 {representative} (相似度: {similarity})",
     "dup_video_parse_hash_error": "解析视频哈希序列出错: {error}",
     "dup_ignore_log": "用户 {user} 忽略 {count} 个查重结果文件",

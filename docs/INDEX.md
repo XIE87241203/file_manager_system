@@ -9,7 +9,7 @@
 | 启动、蓝图、权限拦截、500 脱敏 | [01-启动与架构](wiki/01-启动与架构.md) | `backend/main.py` |
 | 建表、字段、版本迁移、索引 | [02-数据库与迁移](wiki/02-数据库与迁移.md) | `backend/db/db_constants.py`、`db_manager.py` |
 | 扫描、索引、回收站、缩略图 | [03-文件索引与扫描生命周期](wiki/03-文件索引与扫描生命周期.md) | `backend/file_repository/scan_service.py` |
-| 查重、忽略清单、结果过滤 | [04-查重与忽略清单](wiki/04-查重与忽略清单.md) | `backend/file_repository/duplicate_check/duplicate_service.py` |
+| 查重（MD5 / 文件名 / pHash / 视频指纹）、忽略清单、结果过滤 | [04-查重与忽略清单](wiki/04-查重与忽略清单.md) | `backend/file_repository/duplicate_check/duplicate_service.py`、`checker/video/utils/video_similarity_Tree.py` |
 | 相册、人脸、人物、收藏 | [05-相册与人脸识别](wiki/05-相册与人脸识别.md) | `backend/album/` |
 | 任务状态、暂停/恢复/停止 | [06-任务中心与异步任务](wiki/06-任务中心与异步任务.md) | `backend/common/base_async_service.py` |
 | 前端页面、组件、请求封装 | [07-前端页面与组件约定](wiki/07-前端页面与组件约定.md) | `frontend/common/` |
