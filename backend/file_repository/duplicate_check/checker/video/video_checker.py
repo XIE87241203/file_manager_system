@@ -22,7 +22,8 @@ class VideoChecker(BaseDuplicateChecker):
     def __init__(self, frame_similar_distance: int = 5,
                  frame_similarity_rate: float = 0.7, interval_seconds: int = 30,
                  max_duration_diff_ratio: float = 0.6, backwards: bool = False,
-                 max_frames: int = -1, filename_ignore_strings: str = ""):
+                 max_frames: int = -1, filename_ignore_strings: str = "",
+                 frame_resize_size: int = 512):
         """
         用途：初始化视频检查器，配置分析引擎。
         入参说明：
@@ -33,6 +34,7 @@ class VideoChecker(BaseDuplicateChecker):
             - backwards (bool): 是否从视频结尾倒序生成特征。
             - max_frames (int): 单个视频最大抽帧数量，-1 表示不限。
             - filename_ignore_strings (str): 文件名查重忽略字符串，逗号分隔（兼容中英文逗号）。
+            - frame_resize_size (int): 抽帧缩放上限（最长边像素，保持宽高比），默认 512。
         """
         # 获取 VideoAnalyzer 单例
         self.analyzer: VideoAnalyzer = VideoAnalyzer()
@@ -50,7 +52,8 @@ class VideoChecker(BaseDuplicateChecker):
             backwards=backwards,
             max_frames=max_frames,
             filename_ignore_strings=filename_ignore_strings,
-            feature_cache=self._feature_cache
+            feature_cache=self._feature_cache,
+            frame_resize_size=frame_resize_size
         )
 
     def preload_features(self, file_infos: List[FileIndexDBModel]) -> None:

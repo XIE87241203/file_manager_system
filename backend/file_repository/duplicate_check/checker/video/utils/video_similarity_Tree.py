@@ -42,7 +42,8 @@ class VideoSimilarityTree:
                  frame_similarity_rate: float = 0.7, interval_seconds: int = 30,
                  max_duration_diff_ratio: float = 0.6, backwards: bool = False,
                  max_frames: int = -1, filename_ignore_strings: str = "",
-                 feature_cache: Optional[Dict[str, Optional[VideoFeatureDBModel]]] = None):
+                 feature_cache: Optional[Dict[str, Optional[VideoFeatureDBModel]]] = None,
+                 frame_resize_size: int = 512):
         """
         用途说明：初始化视频相似性树配置。
         入参说明：
@@ -56,6 +57,7 @@ class VideoSimilarityTree:
             filename_ignore_strings (str): 文件名查重忽略字符串，逗号分隔（兼容中英文逗号）。
             feature_cache (Optional[Dict[str, Optional[VideoFeatureDBModel]]]): 任务级共享特征缓存，
                 MD5 -> 特征对象或 None（未命中占位），与 _video_info_cache 共享同一对象避免重复拷贝哈希串。
+            frame_resize_size (int): 抽帧缩放上限（最长边像素，保持宽高比），默认 512。
         返回值说明：无
         """
         # self.video_groups 存储的是相似组列表。
@@ -82,6 +84,7 @@ class VideoSimilarityTree:
         self.max_duration_diff_ratio: float = max_duration_diff_ratio
         self.backwards: bool = backwards
         self.max_frames: int = max_frames
+        self.frame_resize_size: int = frame_resize_size
         self.video_analyzer: VideoAnalyzer = video_analyzer
 
     @staticmethod
@@ -228,7 +231,8 @@ class VideoSimilarityTree:
         # 3. 帧查重阶段才准备特征（特征库命中或实时抽帧）
         video_info: Optional[VideoFileInfoResult] = self.video_analyzer.create_video_info(
             video_path, self.interval_seconds, self.backwards, file_index=file_index,
-            max_frames=self.max_frames, feature_cache=self._feature_cache)
+            max_frames=self.max_frames, feature_cache=self._feature_cache,
+            resize_size=self.frame_resize_size)
         if video_info is None:
             # 视频无法分析帧特征时仍建独立占位组并登记文件名映射，便于后续同名判定
             self._ensure_video_info(file_index)

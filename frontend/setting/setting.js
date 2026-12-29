@@ -27,6 +27,7 @@ const State = {
         video_max_duration_diff_ratio: 0.6,
         video_backwards: false,
         video_max_frames: 60,
+        video_frame_resize_size: 512,
         video_filename_ignore_strings: ""
     },
     fileNameEntry: {
@@ -454,6 +455,7 @@ const UIController = {
         document.getElementById('video-frame-similarity-rate').value = dc.video_frame_similarity_rate;
         document.getElementById('video-interval-seconds').value = dc.video_interval_seconds;
         document.getElementById('video-max-frames').value = dc.video_max_frames ?? 60;
+        document.getElementById('video-frame-resize-size').value = dc.video_frame_resize_size ?? 512;
         document.getElementById('video-max-duration-diff-ratio').value = dc.video_max_duration_diff_ratio;
         document.getElementById('video-backwards').checked = dc.video_backwards || false;
         document.getElementById('video-filename-ignore-strings').value = dc.video_filename_ignore_strings || '';
@@ -1116,6 +1118,11 @@ const App = {
             Toast.show(I18nManager.t('setting.dup_check.video_max_frames_invalid'));
             return;
         }
+        const resizeSize = parseInt(document.getElementById('video-frame-resize-size').value, 10);
+        if (!Number.isInteger(resizeSize) || resizeSize < 64 || resizeSize > 2048) {
+            Toast.show(I18nManager.t('setting.dup_check.video_frame_resize_size_invalid'));
+            return;
+        }
         const dc = {
             image_threshold: parseInt(document.getElementById('image-threshold').value),
             video_frame_similar_distance: parseInt(document.getElementById('video-frame-similar-distance').value),
@@ -1124,6 +1131,7 @@ const App = {
             video_max_duration_diff_ratio: parseFloat(document.getElementById('video-max-duration-diff-ratio').value),
             video_backwards: document.getElementById('video-backwards').checked,
             video_max_frames: maxFrames,
+            video_frame_resize_size: resizeSize,
             video_filename_ignore_strings: document.getElementById('video-filename-ignore-strings').value.trim()
         };
 

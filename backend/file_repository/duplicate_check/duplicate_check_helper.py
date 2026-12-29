@@ -29,7 +29,8 @@ class DuplicateCheckHelper:
             max_duration_diff_ratio=dup_config.video_max_duration_diff_ratio,
             backwards=dup_config.video_backwards,
             max_frames=dup_config.video_max_frames,
-            filename_ignore_strings=dup_config.video_filename_ignore_strings
+            filename_ignore_strings=dup_config.video_filename_ignore_strings,
+            frame_resize_size=dup_config.video_frame_resize_size
         )
         
         # 初始化图片检查器

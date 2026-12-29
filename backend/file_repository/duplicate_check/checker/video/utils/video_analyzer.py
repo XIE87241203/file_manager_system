@@ -18,6 +18,11 @@ from backend.model.db.file_index_db_model import FileIndexDBModel
 from backend.model.db.video_feature_db_model import VideoFeatureDBModel
 from backend.model.video_file_info_result import VideoFileInfoResult
 
+# 抽帧缩放上限（最长边像素，保持宽高比）：仅在原帧超过上限时缩小，不放大
+DEFAULT_FRAME_RESIZE_SIZE: int = 512
+MIN_FRAME_RESIZE_SIZE: int = 64
+MAX_FRAME_RESIZE_SIZE: int = 2048
+
 
 class VideoAnalyzer:
     """
@@ -75,14 +80,17 @@ class VideoAnalyzer:
 
         return frame_count / fps
 
-    def extract_frame_hash(self, cap: cv2.VideoCapture, timestamp: float) -> Optional[
+    def extract_frame_hash(self, cap: cv2.VideoCapture, timestamp: float,
+                           resize_size: int = DEFAULT_FRAME_RESIZE_SIZE) -> Optional[
         imagehash.ImageHash]:
         """
-        用途：从视频的指定时间点提取单帧，并计算其感知哈希（pHash）。
+        用途：从视频的指定时间点提取单帧，按最长边等比缩放后计算其感知哈希（pHash）。
 
         入参说明：
             - cap (cv2.VideoCapture): 视频捕获对象。
             - timestamp (float): 时间戳（秒）。
+            - resize_size (int): 抽帧缩放上限（最长边像素，保持宽高比），默认 512。
+              仅在原帧最长边超过该值时缩小，避免 4K 整帧直接进入 PIL 转换与 DCT。
 
         返回值说明：
             - Optional[imagehash.ImageHash]: 帧的哈希值。
@@ -93,8 +101,17 @@ class VideoAnalyzer:
         if not ret or frame is None:
             return None
 
-        # 优化：转换 BGR 为 RGB 并生成 PIL Image
+        # 优化：先按最长边等比缩小再转 RGB 生成 PIL Image，显著降低高分辨率帧的 CPU 与内存开销
         try:
+            size: int = resize_size if isinstance(resize_size, int) and not isinstance(resize_size, bool) \
+                and MIN_FRAME_RESIZE_SIZE <= resize_size <= MAX_FRAME_RESIZE_SIZE \
+                else DEFAULT_FRAME_RESIZE_SIZE
+            height, width = frame.shape[:2]
+            if max(height, width) > size:
+                scale: float = size / float(max(height, width))
+                new_width: int = max(1, int(round(width * scale)))
+                new_height: int = max(1, int(round(height * scale)))
+                frame = cv2.resize(frame, (new_width, new_height), interpolation=cv2.INTER_AREA)
             image = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
             return imagehash.phash(image)
         except Exception as e:
@@ -103,7 +120,8 @@ class VideoAnalyzer:
 
     def generate_hash_sequence(self, cap: cv2.VideoCapture, video_path: str, interval: int,
                                duration: float, backwards: bool = False,
-                               max_frames: int = -1) -> List[imagehash.ImageHash]:
+                               max_frames: int = -1,
+                               resize_size: int = DEFAULT_FRAME_RESIZE_SIZE) -> List[imagehash.ImageHash]:
         """
         用途：按固定时间间隔为视频生成哈希序列（指纹）。
 
@@ -116,6 +134,7 @@ class VideoAnalyzer:
             - max_frames (int): 最大抽帧数量，-1 表示不限。仅截取采样序列的前 N 个时间点
               （倒序时即片尾 N 帧、正序时即片头 N 帧），保持固定间隔与锚点方向不变，
               确保不同时长版本（如片头插广告）的帧网格依然对齐。
+            - resize_size (int): 抽帧缩放上限（最长边像素，保持宽高比），默认 512。
 
         返回值说明：
             - List[imagehash.ImageHash]: 哈希序列。
@@ -133,7 +152,7 @@ class VideoAnalyzer:
             time_range = time_range[:max_frames]
 
         for timestamp in time_range:
-            frame_hash = self.extract_frame_hash(cap, float(timestamp))
+            frame_hash = self.extract_frame_hash(cap, float(timestamp), resize_size=resize_size)
             if frame_hash:
                 hashes.append(frame_hash)
             else:
@@ -143,7 +162,8 @@ class VideoAnalyzer:
     def create_video_info(self, video_path: str, interval_seconds: int, backwards: bool = False,
                           file_index: Optional[FileIndexDBModel] = None,
                           max_frames: int = -1,
-                          feature_cache: Optional[Dict[str, Optional[VideoFeatureDBModel]]] = None) -> Optional[VideoFileInfoResult]:
+                          feature_cache: Optional[Dict[str, Optional[VideoFeatureDBModel]]] = None,
+                          resize_size: int = DEFAULT_FRAME_RESIZE_SIZE) -> Optional[VideoFileInfoResult]:
         """
         用途：根据视频路径生成 VideoInfoCache 对象。
 
@@ -157,6 +177,8 @@ class VideoAnalyzer:
               已缓存特征沿用生成时的序列）。
             - feature_cache (Optional[Dict[str, Optional[VideoFeatureDBModel]]]): 任务级共享特征缓存，
               命中时直接复用其中的对象（None 表示已预取确认无特征），避免逐文件单条查库。
+            - resize_size (int): 抽帧缩放上限（最长边像素，保持宽高比），默认 512；
+              仅对新分析的视频生效，已缓存特征沿用生成时的序列。
 
         返回值说明：
             - Optional[VideoInfoCache]: 视频信息对象。
@@ -203,7 +225,8 @@ class VideoAnalyzer:
 
                 LogUtils.info(t('dup_video_generating_hashes', backwards=backwards, path=video_path))
                 video_hashes_list = self.generate_hash_sequence(cap, video_path, interval_seconds,
-                                                                duration, backwards, max_frames)
+                                                                duration, backwards, max_frames,
+                                                                resize_size=resize_size)
 
                 if not video_hashes_list:
                     LogUtils.info(t('dup_video_no_valid_hashes', path=video_path))

@@ -1314,9 +1314,9 @@
       "path": "backend/file_repository/duplicate_check/checker/video/utils/video_analyzer.py",
       "module": "backend/file_repository",
       "role": "service",
-      "lines": 235,
+      "lines": 258,
       "symbols": [
-        "VideoAnalyzer:22"
+        "VideoAnalyzer:27"
       ],
       "routes": [],
       "api_urls": [],
@@ -1338,7 +1338,7 @@
       "path": "backend/file_repository/duplicate_check/checker/video/utils/video_similarity_Tree.py",
       "module": "backend/file_repository",
       "role": "service",
-      "lines": 385,
+      "lines": 389,
       "symbols": [
         "VideoSimilarityNode:23",
         "VideoSimilarityTree:36"
@@ -1351,7 +1351,7 @@
       "path": "backend/file_repository/duplicate_check/checker/video/video_checker.py",
       "module": "backend/file_repository",
       "role": "service",
-      "lines": 131,
+      "lines": 134,
       "symbols": [
         "VideoChecker:17"
       ],
@@ -1363,7 +1363,7 @@
       "path": "backend/file_repository/duplicate_check/duplicate_check_helper.py",
       "module": "backend/file_repository",
       "role": "helper",
-      "lines": 82,
+      "lines": 83,
       "symbols": [
         "DuplicateCheckHelper:12"
       ],
@@ -2938,15 +2938,15 @@
       "path": "backend/setting/setting_models.py",
       "module": "backend/setting",
       "role": "model",
-      "lines": 101,
+      "lines": 102,
       "symbols": [
         "UserData:13",
         "FileRepositorySettings:25",
         "DuplicateCheckSettings:45",
-        "FileNameEntrySettings:59",
-        "AlbumSettings:66",
-        "LogManagementSettings:83",
-        "AppConfig:92"
+        "FileNameEntrySettings:60",
+        "AlbumSettings:67",
+        "LogManagementSettings:84",
+        "AppConfig:93"
       ],
       "routes": [],
       "api_urls": [],
@@ -3588,7 +3588,7 @@
       "path": "frontend/common/i18n/en.js",
       "module": "frontend/common",
       "role": "i18n",
-      "lines": 906,
+      "lines": 910,
       "symbols": [
         "I18nEn"
       ],
@@ -3612,7 +3612,7 @@
       "path": "frontend/common/i18n/zh.js",
       "module": "frontend/common",
       "role": "i18n",
-      "lines": 906,
+      "lines": 910,
       "symbols": [
         "I18nZh"
       ],
@@ -4162,7 +4162,7 @@
       "path": "frontend/setting/setting.js",
       "module": "frontend/setting",
       "role": "page-script",
-      "lines": 1288,
+      "lines": 1296,
       "symbols": [
         "State",
         "UIController",
@@ -4405,7 +4405,7 @@
       "path": "frontend/setting/setting.html",
       "module": "frontend/setting",
       "role": "page",
-      "lines": 450,
+      "lines": 455,
       "symbols": [],
       "routes": [],
       "api_urls": [],
