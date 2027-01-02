@@ -10,6 +10,7 @@ const State = {
     page: 1, // 侧栏列表当前页码
     pageSize: 50, // 侧栏列表每页条数
     items: [], // 当前页的待整理文件条目
+    organizedDir: '', // 已整理目录（来自任务启动结果，用于展示目标位置）
     current: null, // 当前正在整理的文件条目
     saving: false, // 是否正在保存（防重复提交）
     sidebarCollapsed: true, // 侧栏是否折叠（默认折叠）
@@ -63,6 +64,7 @@ const UIController = {
             filePath: document.getElementById('file-path'),
             fileSize: document.getElementById('file-size'),
             newNameInput: document.getElementById('new-name-input'),
+            targetPath: document.getElementById('target-path'),
             saveBtn: document.getElementById('save-btn'),
             skipBtn: document.getElementById('skip-btn'),
             recycleBtn: document.getElementById('recycle-btn'),
@@ -208,7 +210,36 @@ const UIController = {
         this.elements.fileSize.textContent = CommonUtils.formatFileSize(item.size);
         // 建议文件名来自整理脚本（含后缀），输入框去掉最后一级后缀，后缀由后端保存时自动保留
         this.elements.newNameInput.value = this.stripExtension(item.suggestion || item.name);
+        this.renderTargetPath();
         this.renderPreview(item);
+    },
+
+    /**
+     * @description 用途说明：实时渲染保存后的目标位置（已整理目录 / 保留的相对子目录 / 新文件名与原后缀）。
+     * @returns {void} - 返回值说明：无
+     */
+    renderTargetPath() {
+        const item = State.current;
+        if (!item) return;
+        const base = String(State.organizedDir || '').replace(/\\/g, '/').replace(/\/+$/, '');
+        const rel = String(item.target_dir || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+        const name = (this.elements.newNameInput.value || '').trim();
+        const ext = this.getExtension(item.name);
+        const parts = [base, rel, name ? name + ext : ''].filter(Boolean);
+        const target = parts.join('/');
+        this.elements.targetPath.textContent = target;
+        this.elements.targetPath.title = target;
+    },
+
+    /**
+     * @description 用途说明：取文件最后一级后缀（与后端 splitext 行为一致）；无后缀或以点开头的隐藏名返回空串。
+     * @param {string} name - 入参说明：含后缀的文件名。
+     * @returns {string} - 返回值说明：后缀（含点）或空串。
+     */
+    getExtension(name) {
+        const base = String(name || '');
+        const idx = base.lastIndexOf('.');
+        return idx > 0 ? base.slice(idx) : '';
     },
 
     /**
@@ -357,6 +388,7 @@ const App = {
         el.saveBtn.onclick = () => this.handleSave();
         el.skipBtn.onclick = () => this.handleSkip();
         el.recycleBtn.onclick = () => this.handleRecycle();
+        el.newNameInput.addEventListener('input', () => App.renderTargetPath());
         el.newNameInput.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
                 e.preventDefault();
@@ -404,6 +436,7 @@ const App = {
             (data) => {
                 State.total = data.total;
                 State.remaining = data.remaining;
+                State.organizedDir = data.organized_dir || '';
                 State.current = null;
                 if (State.remaining === 0) {
                     UIController.renderStats();

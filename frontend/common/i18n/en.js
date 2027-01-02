@@ -406,6 +406,7 @@ const I18nEn = {
             "new_name": "New Filename",
             "new_name_placeholder": "Enter the organized filename (without extension)",
             "new_name_hint": "The original file extension is kept automatically; no need to type it",
+            "target_path": "Destination Path",
             "save": "Save & Next",
             "skip": "Skip",
             "skip_hint": "Do not organize this file now, move on to the next one (it will reappear after rescan)",

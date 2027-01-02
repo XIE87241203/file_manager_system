@@ -406,6 +406,7 @@ const I18nZh = {
             "new_name": "整理后文件名",
             "new_name_placeholder": "输入整理后的文件名（不含后缀）",
             "new_name_hint": "后缀自动保留原文件的后缀，无需输入",
+            "target_path": "整理后位置",
             "save": "保存并下一个",
             "skip": "跳过",
             "skip_hint": "本次不整理这个文件，直接处理下一个（重新扫描时它还会出现）",

@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "verified_commit": "fc985f7",
+  "verified_commit": "f790236",
   "counts": {
     "backend_py": 151,
     "frontend_js": 59,
     "frontend_html": 18,
     "frontend_css": 30,
     "api_routes": 113,
-    "backend_i18n_keys": 754,
-    "frontend_i18n_keys": 875,
+    "backend_i18n_keys": 755,
+    "frontend_i18n_keys": 876,
     "db_version": 33
   },
   "modules": [
@@ -326,10 +326,12 @@
       "title": "文件整理模块",
       "keywords": [
         "整理记录",
-        "重命名脚本"
+        "重命名脚本",
+        "目录结构",
+        "空目录清理"
       ],
       "wiki": [
-        "docs/wiki/01-启动与架构.md"
+        "docs/wiki/13-文件整理与目录保留.md"
       ],
       "file_count": 6,
       "route_count": 10,
@@ -661,10 +663,11 @@
       "id": "frontend/organize",
       "title": "整理任务与记录页面",
       "keywords": [
-        "整理"
+        "整理",
+        "整理后位置"
       ],
       "wiki": [
-        "docs/wiki/01-启动与架构.md"
+        "docs/wiki/13-文件整理与目录保留.md"
       ],
       "file_count": 12,
       "route_count": 0,

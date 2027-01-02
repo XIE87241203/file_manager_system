@@ -35,12 +35,14 @@ class OrganizePendingFileInfo:
         file_type (str): 文件类型，image / video / other，决定预览方式。
         size (int): 文件字节数，读取失败时为 0。
         suggestion (str): 整理脚本 rename 方法给出的建议文件名（脚本失败时回退为原文件名）。
+        target_dir (str): 相对已整理目录的目标子目录（保留原待整理目录下的相对结构，根目录时为空串）。
     """
     path: str = ''
     name: str = ''
     file_type: str = 'other'
     size: int = 0
     suggestion: str = ''
+    target_dir: str = ''
 
 
 @dataclass

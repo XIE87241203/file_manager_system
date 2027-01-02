@@ -1,6 +1,6 @@
 # API 路由清单
 
-> 由 `tools/gen_docs_index.py` 自动生成，基准提交 `fc985f7`。请勿手工编辑。
+> 由 `tools/gen_docs_index.py` 自动生成，基准提交 `f790236`。请勿手工编辑。
 
 共 113 个路由。
 

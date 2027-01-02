@@ -18,6 +18,7 @@
 | 版本与更新日志 | [10-版本变更记录](wiki/10-版本变更记录.md) | `config.py`、`backend/system/` |
 | 首页新手引导、引导弹窗顺序 | [11-新手引导](wiki/11-新手引导.md) | `backend/onboarding/`、`frontend/common/onboarding/` |
 | 模块开关、首页分组显隐 | [12-模块开关与首页可见性](wiki/12-模块开关与首页可见性.md) | `backend/setting/setting_models.py`、`frontend/home/home.js`、`frontend/setting/setting.js` |
+| 整理文件、保留子目录与空目录清理 | [13-文件整理与目录保留](wiki/13-文件整理与目录保留.md) | `backend/organize/organize_task_service.py`、`frontend/organize/organize_task.js` |
 
 ## 机器索引
 

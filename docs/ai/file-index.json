@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "verified_commit": "fc985f7",
+  "verified_commit": "f790236",
   "files": [
     {
       "path": "backend/album/album_routes.py",
@@ -1952,7 +1952,7 @@
       "path": "backend/i18n/en.py",
       "module": "backend/i18n",
       "role": "i18n",
-      "lines": 799,
+      "lines": 800,
       "symbols": [
         "TRANSLATIONS:1"
       ],
@@ -1964,7 +1964,7 @@
       "path": "backend/i18n/zh.py",
       "module": "backend/i18n",
       "role": "i18n",
-      "lines": 799,
+      "lines": 800,
       "symbols": [
         "TRANSLATIONS:1"
       ],
@@ -2595,16 +2595,16 @@
       "path": "backend/organize/organize_models.py",
       "module": "backend/organize",
       "role": "model",
-      "lines": 139,
+      "lines": 141,
       "symbols": [
         "OrganizeSettingResult:6",
         "OrganizePendingFileInfo:29",
-        "OrganizeTaskStartResult:47",
-        "OrganizePendingResult:61",
-        "OrganizeSaveResult:79",
-        "OrganizeTaskRemoveResult:95",
-        "OrganizeRecordResult:107",
-        "OrganizeRecordPageResult:127"
+        "OrganizeTaskStartResult:49",
+        "OrganizePendingResult:63",
+        "OrganizeSaveResult:81",
+        "OrganizeTaskRemoveResult:97",
+        "OrganizeRecordResult:109",
+        "OrganizeRecordPageResult:129"
       ],
       "routes": [],
       "api_urls": [],
@@ -2780,10 +2780,10 @@
       "path": "backend/organize/organize_task_service.py",
       "module": "backend/organize",
       "role": "service",
-      "lines": 420,
+      "lines": 556,
       "symbols": [
         "OrganizeTaskSession:31",
-        "OrganizeTaskService:52"
+        "OrganizeTaskService:54"
       ],
       "routes": [],
       "api_urls": [],
@@ -3588,7 +3588,7 @@
       "path": "frontend/common/i18n/en.js",
       "module": "frontend/common",
       "role": "i18n",
-      "lines": 910,
+      "lines": 911,
       "symbols": [
         "I18nEn"
       ],
@@ -3612,7 +3612,7 @@
       "path": "frontend/common/i18n/zh.js",
       "module": "frontend/common",
       "role": "i18n",
-      "lines": 910,
+      "lines": 911,
       "symbols": [
         "I18nZh"
       ],
@@ -4130,7 +4130,7 @@
       "path": "frontend/organize/organize_task.js",
       "module": "frontend/organize",
       "role": "page-script",
-      "lines": 615,
+      "lines": 648,
       "symbols": [
         "State",
         "UIController",
@@ -4395,7 +4395,7 @@
       "path": "frontend/organize/organize_task.html",
       "module": "frontend/organize",
       "role": "page",
-      "lines": 155,
+      "lines": 160,
       "symbols": [],
       "routes": [],
       "api_urls": [],
@@ -4695,7 +4695,7 @@
       "path": "frontend/organize/organize_task.css",
       "module": "frontend/organize",
       "role": "style",
-      "lines": 844,
+      "lines": 860,
       "symbols": [],
       "routes": [],
       "api_urls": [],

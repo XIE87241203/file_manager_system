@@ -1,6 +1,28 @@
 {
   "entries": [
     {
+      "version": "1.1.13",
+      "date": "2027-01-02",
+      "highlights": [
+        {
+          "zh": "整理文件保留原目录结构：保存时按「相对命中的待整理目录」的子路径在已整理目录下还原目录，例如待整理目录「骑」下的 1/文件.mp4 改名为「已整理名字」后落到 已整理/1/已整理名字.mp4。多个或嵌套待整理目录按最深命中目录计算，扁平文件仍直接落在已整理目录根。",
+          "en": "Organize Files now preserves the original folder structure: saved files are placed under the Organized Directory using their subpath relative to the matched pending directory, e.g. 1/文件.mp4 inside pending folder 骑 renamed to 已整理名字 lands at 已整理/1/已整理名字.mp4. When multiple or nested pending directories are configured, the deepest match is used; files at the pending root still go directly into the Organized Directory."
+        },
+        {
+          "zh": "整理保存后自动清理原路径下变空的逐级子目录（保留待整理目录本身）；目标子目录不存在时自动创建，目标已存在同名文件仍会提示且不覆盖，移动失败会自动回滚新建的空目录。",
+          "en": "After saving, subdirectories left empty at the source path are cleaned up automatically (the pending root itself is kept). Missing destination subdirectories are created on demand; an existing target filename still triggers a warning without overwriting, and newly created empty directories are rolled back if the move fails."
+        },
+        {
+          "zh": "整理页在保存前新增「整理后位置」实时预览，随新文件名输入同步展示完整的目标路径与后缀，便于确认文件落点。",
+          "en": "The organize page now shows a live Destination Path preview before saving, displaying the full target path and extension as you type the new name so you can confirm where the file will land."
+        }
+      ],
+      "rebuild_index_notice": {
+        "zh": "本次升级无需升级数据库，也无需重建文件索引，更新并重启服务即可。本次仅改变整理文件保存时的落盘目录与空目录清理行为，历史整理记录不受影响。",
+        "en": "This update requires no database upgrade and no file index rebuild; simply update and restart the service. It only changes where organized files are saved and cleans up empty source folders; existing organize records remain unchanged."
+      }
+    },
+    {
       "version": "1.1.12",
       "date": "2026-12-29",
       "highlights": [
